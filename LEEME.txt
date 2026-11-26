@@ -1,0 +1,54 @@
+QUEST DE ESTUDIO - LISTO PARA GITHUB Y CLOUDFLARE
+
+Este repositorio ya trae todo configurado: la app, las cuentas, la nube de cada usuario, las clases y la IA integrada.
+No hay que crear bases de datos ni pegar claves.
+
+CONTENIDO
+- wrangler.jsonc ........ configuracion del despliegue (archivos, IA, base de datos)
+- worker/index.js ....... servidor: cuentas, nube privada, clases e IA (Cloudflare Worker)
+- public/ ............... la app: index.html, manifest, service worker e iconos
+
+PASO 1 - SUBIR A GITHUB (desde una computadora)
+1. Descomprimi el zip.
+2. Crea un repositorio nuevo en github.com. Arrastra TODO el contenido de la carpeta (incluidas "public" y "worker")
+   al repositorio, o usa git:
+     git init && git add . && git commit -m "Quest de Estudio"
+     git branch -M main && git remote add origin https://github.com/TU-USUARIO/TU-REPO.git && git push -u origin main
+   wrangler.jsonc tiene que quedar en la raiz del repositorio.
+
+PASO 2 - CONECTAR CON CLOUDFLARE
+1. Entra a dash.cloudflare.com > Workers & Pages > Create.
+2. Elegi "Workers" (NO "Pages": Pages no admite la base de datos) y la opcion de importar un repositorio de GitHub.
+3. Autoriza a Cloudflare y elegi tu repositorio. Deja el comando de build vacio y el de deploy como viene (npx wrangler deploy).
+4. Toca Deploy. Cloudflare lee wrangler.jsonc y activa solo: la app, la base de datos (Durable Object con SQLite) y la IA (Workers AI).
+5. Cuando termine, el panel muestra tu direccion (algo como https://quest-estudio.TU-SUBDOMINIO.workers.dev). Abrila.
+   Cada vez que subas cambios a GitHub, Cloudflare vuelve a desplegar solo.
+6. Android (Chrome): menu > "Instalar app". iPhone (Safari): Compartir > "Agregar a pantalla de inicio".
+
+COMO FUNCIONA PARA EL PUBLICO
+- Cada persona crea su cuenta (nombre, correo y contrasena). Al crearla recibe un CODIGO DE RECUPERACION: es la forma de recuperar la
+  contrasena si la olvida. El correo no se verifica y no se envian mails.
+- El almacenamiento principal es la nube: el curso propio, el avance privado, los XP, la racha y las clases creadas o compartidas se restauran al ingresar desde cualquier dispositivo. El navegador conserva solo una copia de trabajo temporal para que la app responda con rapidez; no reemplaza al servidor.
+  Al cerrar sesion se borran los datos locales del dispositivo.
+- Quien sube un documento obtiene el curso ordenado y con examenes redactados por la IA, verificados contra el texto
+  (si la IA cita algo que no esta en el material, esa pregunta se descarta). Si la IA no responde, la app usa su deteccion basica.
+- Clases: el creador sube el material y comparte un codigo o un enlace. Los companeros se unen con su cuenta, sin configurar nada.
+  Ranking de la semana, total y copas (cada lunes se cierran las copas de oro, plata y bronce).
+- Chispa: companera de estudio con IA. Explica con palabras simples, responde dudas sobre el tema usando solo el material,
+  muestra si su respuesta esta respaldada por el texto, te hace preguntas para practicar y explica por que fallaste una pregunta.
+
+SEGURIDAD
+- Las contrasenas se guardan con PBKDF2 (hash con sal), nunca en claro. Las sesiones duran 180 dias.
+- Hay limites de intentos de ingreso, de creacion de clases y de uso de la IA por persona.
+- La IA solo responde a personas con sesion iniciada.
+
+OPCIONAL
+- Mejor calidad de IA: en Cloudflare, tu Worker > Settings > Variables and Secrets, agrega el secreto AI_API_KEY y la variable
+  AI_PROVIDER (gemini, anthropic u openai). Opcional AI_MODEL para elegir el modelo.
+- Limite de uso de la IA por persona: variable AI_HOURLY (por defecto 150 pedidos por hora).
+- Dominio propio: en el Worker > Settings > Domains & Routes.
+
+NOTAS
+- La IA incluida (Workers AI) tiene un cupo diario gratuito. Si se agota, la app sigue funcionando con las preguntas basicas.
+- Los nombres de los modelos de IA de Cloudflare cambian con el tiempo; el Worker prueba varios en orden. Si ninguno responde, usa AI_MODEL.
+- Los puntos los calcula cada celular: el ranking es de confianza entre companeros.
