@@ -34,6 +34,29 @@ h1{font-size:2.1rem;line-height:1.12;margin-bottom:8px}h2{font-size:1.4rem;margi
 .bar.indeterminate::after{content:"";position:absolute;top:0;bottom:0;left:-38%;width:38%;border-radius:inherit;background:linear-gradient(120deg,var(--ac),var(--ac2));animation:bar-sweep 1.35s ease-in-out infinite}
 @keyframes bar-sweep{0%{left:-38%}100%{left:100%}}
 
+.material-card{position:relative;overflow:hidden;padding:28px 22px!important;background:linear-gradient(145deg,rgba(40,31,91,.96),rgba(24,22,57,.98))!important;border-color:rgba(163,133,255,.42)!important;box-shadow:0 18px 55px rgba(77,49,190,.2),inset 0 1px 0 rgba(255,255,255,.06)}
+.material-card::before{content:"";position:absolute;width:240px;height:180px;left:50%;top:-108px;transform:translateX(-50%);background:radial-gradient(ellipse,rgba(156,117,255,.28),transparent 68%);pointer-events:none;animation:material-aura 3.2s ease-in-out infinite alternate}
+.material-kicker{position:relative;margin:0 0 9px;color:#bca9ff;font-size:.72rem;font-weight:900;letter-spacing:.14em}
+.material-card h2{position:relative;margin:4px 0 14px;font-size:1.55rem;line-height:1.3}
+.material-orbit{position:relative;width:62px;height:62px;margin:2px auto 15px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle,rgba(179,147,255,.24),rgba(113,83,220,.06) 68%,transparent 70%);border:1px solid rgba(186,161,255,.25);box-shadow:0 0 26px rgba(151,111,255,.2);animation:material-float 2.4s ease-in-out infinite}
+.material-orbit::before,.material-orbit::after{content:"";position:absolute;inset:-6px;border:1.5px solid rgba(170,143,255,.38);border-right-color:transparent;border-bottom-color:transparent;border-radius:50%;animation:material-orbit-spin 2.1s linear infinite}
+.material-orbit::after{inset:5px;border-color:rgba(102,219,255,.55);border-left-color:transparent;border-top-color:transparent;animation-direction:reverse;animation-duration:1.6s}
+.material-orbit span{font-size:1.7rem;color:#d8c9ff;text-shadow:0 0 16px rgba(188,161,255,.95);animation:material-sparkle 1.4s ease-in-out infinite}
+.material-progress-track{position:relative;height:15px;margin:21px 2px 10px;padding:2px;border-radius:99px;overflow:hidden;background:rgba(6,7,27,.72);border:1px solid rgba(173,147,255,.28);box-shadow:inset 0 2px 5px rgba(0,0,0,.42),0 0 0 1px rgba(255,255,255,.025)}
+.material-progress-fill{position:relative;display:block;width:0;height:100%;border-radius:99px;background:linear-gradient(90deg,#775cff 0%,#b47bff 38%,#69dfff 72%,#a58cff 100%);background-size:200% 100%;box-shadow:0 0 9px rgba(174,132,255,.75),0 0 19px rgba(108,204,255,.4);transition:width .35s cubic-bezier(.2,.8,.2,1);animation:material-shimmer 2.2s linear infinite}
+.material-progress-fill::after{content:"";position:absolute;inset:0;width:38%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.82),transparent);filter:blur(2px);animation:material-glint 1.3s ease-in-out infinite}
+.material-progress-track.indeterminate .material-progress-fill{width:42%!important;animation:material-sweep 1.55s cubic-bezier(.45,0,.55,1) infinite,material-shimmer 2.2s linear infinite}
+.material-progress-meta{display:flex;justify-content:space-between;gap:12px;align-items:center;text-align:left;font-size:.84rem;color:rgba(235,231,255,.82)}
+.material-progress-meta b{color:#d7c8ff;font-variant-numeric:tabular-nums;white-space:nowrap}
+.material-progress-note{position:relative;margin:20px 0 0!important;color:#aaa4d0!important;font-size:.94rem;line-height:1.55}
+@keyframes material-sweep{0%{transform:translateX(-120%)}100%{transform:translateX(265%)}}
+@keyframes material-shimmer{0%{background-position:100% 0}100%{background-position:-100% 0}}
+@keyframes material-glint{0%{transform:translateX(-130%)}100%{transform:translateX(350%)}}
+@keyframes material-orbit-spin{to{transform:rotate(360deg)}}
+@keyframes material-float{50%{transform:translateY(-4px)}}
+@keyframes material-sparkle{50%{transform:scale(1.18) rotate(18deg);opacity:.72}}
+@keyframes material-aura{to{opacity:.6;transform:translateX(-50%) scale(1.22)}}
+
 .lv{display:flex;gap:14px;align-items:center;padding:15px;border:1px solid var(--line);border-radius:18px;margin-top:10px;cursor:pointer;background:var(--card);transition:.2s;animation:up .4s both}
 .lv:hover:not(.lock){transform:translateX(5px);border-color:var(--ac)}.lv.lock{opacity:.5;cursor:not-allowed}.lv.cur{border-color:var(--ac);box-shadow:0 0 0 3px rgba(91,75,255,.18)}
 .bd{width:46px;height:46px;flex:0 0 46px;border-radius:14px;display:grid;place-items:center;font-weight:800;color:#fff;background:linear-gradient(120deg,var(--ac),var(--ac2))}.lv.lock .bd{background:var(--line);color:var(--mut)}.lv.ok .bd{background:var(--ok)}
@@ -298,19 +321,28 @@ function touch(){const d=new Date().toISOString().slice(0,10);if(S.last===d)retu
 const stars=b=>b>=100?3:b>=85?2:b>=70?1:0;
 
 const loadScript=u=>new Promise((r,j)=>{const s=document.createElement('script');s.src=u;s.onload=r;s.onerror=j;document.head.appendChild(s)});
-async function pdfLines(f,doc){
-  if(!doc&&!window.pdfjsLib)await loadScript('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js');
+async function pdfLines(f,doc,onProgress){
+  if(onProgress)onProgress(0,'Preparando el PDF…');
   let d=doc;
-  if(!d){pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';d=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise}
+  if(!d){
+    if(!window.pdfjsLib){if(onProgress)onProgress(null,'Preparando el lector de PDF…');await loadScript('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js')}
+    pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    const data=await readFileBuffer(f,p=>onProgress&&onProgress(p*0.14,'Leyendo el archivo…'));
+    if(onProgress)onProgress(15,'Abriendo el documento…');
+    d=await pdfjsLib.getDocument({data}).promise;
+  }
   const L=[];
   for(let p=1;p<=d.numPages;p++){
-    if(!doc&&p%4===0){load('Leyendo página '+p+' de '+d.numPages+'…');await new Promise(r=>setTimeout(r,0))}
     const c=await(await d.getPage(p)).getTextContent();let cur=null,ly=null;
     for(const it of c.items){
       const y=Math.round(it.transform[5]),h=Math.abs(it.transform[3])||it.height||0;
       if(cur&&Math.abs(cur.y-y)<3){cur.t+=it.str;if(it.str.trim())cur.h=Math.max(cur.h,h)}
-      else{cur={t:it.str,y,h,g:ly==null?null:ly-y,p};ly=y;L.push(cur)}}}
+      else{cur={t:it.str,y,h,g:ly==null?null:ly-y,p};ly=y;L.push(cur)}}
+    if(onProgress)onProgress(15+(p/d.numPages)*82,'Leyendo página '+p+' de '+d.numPages+'…');
+    await new Promise(r=>setTimeout(r,0));
+  }
   const gs=L.filter(l=>l.g>0).map(l=>l.g).sort((a,b)=>a-b),mg=gs.length?gs[gs.length>>1]:0;
+  if(onProgress)onProgress(99,'Ordenando el texto extraído…');
   return cleanLines(L.map(l=>({t:l.t.replace(/\s+/g,' ').trim(),h:l.h,p:l.p,pb:l.g==null||l.g>mg*1.35})).filter(l=>l.t))}
 function cleanLines(L){
   const byP={};L.forEach(l=>(byP[l.p]=byP[l.p]||[]).push(l));
@@ -321,7 +353,11 @@ function cleanLines(L){
   const out=L.filter(l=>!(rep(l)||(l.e&&pn.test(l.t))));
   out.forEach((l,i)=>{if(i&&l.p!==out[i-1].p)l.pb=/[.!?:;»”)]\s*$/.test(out[i-1].t)||isHead(l,0)});
   return out}
-const txtLines=async f=>{const R=(await f.text()).split(/\r?\n/),bl=R.some(x=>!x.trim()),L=[];let pb=true;for(const r of R){const t=r.replace(/\s+/g,' ').trim();if(!t){pb=true;continue}L.push({t,h:0,pb:pb||!bl});pb=false}return L};
+const txtLines=async(f,onProgress)=>{
+  const raw=await readFileText(f,p=>onProgress&&onProgress(p*0.97,'Leyendo el texto del archivo…'));
+  const R=raw.split(/\r?\n/),bl=R.some(x=>!x.trim()),L=[];let pb=true;
+  for(const r of R){const t=r.replace(/\s+/g,' ').trim();if(!t){pb=true;continue}L.push({t,h:0,pb:pb||!bl});pb=false}
+  if(onProgress)onProgress(99,'Organizando el contenido…');return L};
 const STOP=new Set('porque cuando donde desde hasta entre sobre según también cada otros otras estos estas ellos ellas aquel aquella pueden deben tienen través mismo misma mismos mismas todas todos aunque además durante luego antes después sino cuales quien quienes mientras ningún ninguna ninguno algún alguna alguno todavía forma manera tipos puede debe parte caso casos'.split(' '));
 const DEF=/^([A-ZÁÉÍÓÚÑ"“][^,;:.()]{2,70}?)\s+(?:es|son|se define como|se denomina|consiste en|se entiende por|se caracteriza por)\s+(.{30,})$/;
 const VB=/\s(se|que|si|cuando|para|por|con|sin|como|donde|puede|pueden|debe|deben|tiene|tienen|permite|permiten|hace|hacen|deberá|podrá|pueda|puedan)\s/i;
@@ -520,19 +556,79 @@ function home(msg){
   $('fi').onchange=e=>{const f=[...e.target.files];e.target.value='';go(f)};
   if(S)$('cont').onclick=map;
   if(!msg)say(S?'¡Hola de nuevo! ¿Seguimos?':pick(MSG.home),'happy',5200)}
+function showMaterialProgress(title,detail){
+  app.innerHTML=\`<div class="card center material-card">
+    <div class="material-orbit" aria-hidden="true"><span>✦</span></div>
+    <p class="material-kicker">QUEST · PREPARANDO TU CLASE</p>
+    <h2 id="mtp-title">\${esc(title)}</h2>
+    <div class="material-progress-track indeterminate" id="mtp-track" role="progressbar" aria-label="Procesamiento del material" aria-valuemin="0" aria-valuemax="100">
+      <i class="material-progress-fill" id="mtp-fill"></i>
+    </div>
+    <div class="material-progress-meta"><span id="mtp-detail">\${esc(detail||'Preparando la lectura…')}</span><b id="mtp-value">Leyendo…</b></div>
+    <p class="material-progress-note">Estamos organizando tu material con cuidado. Podés quedarte tranquilo: no hace falta hacer nada mientras trabajamos. ✨</p>
+  </div>\`;
+}
+function updateMaterialProgress(percent,title,detail){
+  const track=$('mtp-track'),fill=$('mtp-fill');
+  if(title&&$('mtp-title'))$('mtp-title').textContent=title;
+  if(detail&&$('mtp-detail'))$('mtp-detail').textContent=detail;
+  if(!track||!fill)return;
+  if(percent==null){
+    track.classList.add('indeterminate');track.removeAttribute('aria-valuenow');
+    if($('mtp-value'))$('mtp-value').textContent='Procesando…';
+  }else{
+    const n=Math.max(0,Math.min(100,Number(percent)||0));
+    track.classList.remove('indeterminate');track.setAttribute('aria-valuenow',String(Math.round(n)));
+    fill.style.width=n+'%';if($('mtp-value'))$('mtp-value').textContent=Math.round(n)+'%';
+  }
+}
+function readFileBuffer(file,onProgress){
+  return new Promise((resolve,reject)=>{
+    const reader=new FileReader();
+    reader.onprogress=e=>{if(e.lengthComputable&&onProgress)onProgress(e.loaded/e.total*100)};
+    reader.onload=()=>resolve(reader.result);
+    reader.onerror=()=>reject(reader.error||new Error('No se pudo leer el archivo.'));
+    reader.onabort=()=>reject(new Error('La lectura del archivo fue cancelada.'));
+    reader.readAsArrayBuffer(file);
+  });
+}
+function readFileText(file,onProgress){
+  return new Promise((resolve,reject)=>{
+    const reader=new FileReader();
+    reader.onprogress=e=>{if(e.lengthComputable&&onProgress)onProgress(e.loaded/e.total*100)};
+    reader.onload=()=>resolve(String(reader.result||''));
+    reader.onerror=()=>reject(reader.error||new Error('No se pudo leer el archivo.'));
+    reader.onabort=()=>reject(new Error('La lectura del archivo fue cancelada.'));
+    reader.readAsText(file);
+  });
+}
 async function go(fs){
   const ok=fs.filter(f=>/\.(pdf|txt|md|text)$/i.test(f.name));
   if(!ok.length)return void($('msg').textContent='Formato no admitido. Soltá un PDF, TXT o MD.');
   const name=ok[0].name.replace(/\.[^.]+$/,'').replace(/[_-]+/g,' ').trim()+(ok.length>1?' y '+(ok.length-1)+' más':'');
-  load('Leyendo tu material…');say('Estoy leyendo tu documento…','happy',0);
+  showMaterialProgress('Leyendo tu material…','Preparando '+ok.length+' archivo'+(ok.length===1?'':'s')+'…');
+  say('Estoy leyendo tu documento…','happy',0);
   try{
     let secs=[];
-    for(const f of ok){const L=/\.pdf$/i.test(f.name)?await pdfLines(f):await txtLines(f);secs.push(...sections(L))}
-    load('Armando tus temas y preguntas…');await new Promise(r=>setTimeout(r,30));
+    for(let i=0;i<ok.length;i++){
+      const f=ok[i],prefix='Archivo '+(i+1)+' de '+ok.length;
+      const report=(p,detail)=>{
+        const overall=p==null?null:((i+Math.max(0,Math.min(100,p))/100)/ok.length)*92;
+        updateMaterialProgress(overall,p==null?'Leyendo tu material…':'Leyendo tu material…',prefix+' · '+(detail||f.name));
+      };
+      report(null,'Iniciando lectura de '+f.name);
+      const L=/\.pdf$/i.test(f.name)?await pdfLines(f,null,report):await txtLines(f,report);
+      updateMaterialProgress(((i+1)/ok.length)*92,'Organizando tu material…',prefix+' · Estructurando secciones');
+      secs.push(...sections(L));
+      await new Promise(r=>setTimeout(r,0));
+    }
+    updateMaterialProgress(94,'Armando tus temas…','Identificando títulos, unidades y conceptos principales');
+    await new Promise(r=>setTimeout(r,30));
     const temas=buildTemas(secs.slice(0,80),name);if(!temas.length)throw 0;
+    updateMaterialProgress(100,'¡Material listo!','Preparando tu mapa de estudio…');
+    await new Promise(r=>setTimeout(r,260));
     S={name,temas,xp:0,missed:[],streak:0,last:'',ux:{},v:4,_cv:1};save();let ar=null;if(AI&&AI.k&&AI.auto!==false)ar=await aiFlow(true);map();say(ar&&!ar.ok?'La IA no pudo terminar ('+ar.error+'). Quedaron las preguntas básicas.':pick(MSG.ready)+' ('+S.temas.length+' temas)',ar&&!ar.ok?'sad':'wow',ar&&!ar.ok?8000:4600)
   }catch(e){home('No pude armar el curso: el archivo no tiene texto suficiente. Si es un PDF escaneado, necesita OCR antes.');say('Mmm, no encuentro texto en ese archivo.','sad')}}
-
 /* ---------- mapa ---------- */
 const groupsOf=()=>{const gs=[];S.temas.forEach((t,i)=>{const u=t.unit||'';let g=gs[gs.length-1];if(!g||g.u!==u){g={u,ix:[]};gs.push(g)}g.ix.push(i)});return gs};
 const gate=(gs,k)=>k+1<gs.length&&gs[k].ix.length>=2;
