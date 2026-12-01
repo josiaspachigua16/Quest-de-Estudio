@@ -2,13 +2,13 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
-<meta name="theme-color" content="#5b4bff"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Quest"><meta name="application-name" content="Quest de Estudio">
+<meta name="theme-color" content="#0a091d"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Quest"><meta name="application-name" content="Quest de Estudio">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Quest de Estudio — Arrastrá tu material y jugá</title>
 <script>try{var qt=localStorage.getItem("qtheme");if(qt)document.documentElement.dataset.theme=qt}catch(e){}</script>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700;800&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#f3f0ff;--card:rgba(255,255,255,.82);--ink:#1b1740;--mut:#645f8c;--ac:#5b4bff;--ac2:#b14bff;--ok:#16a765;--bad:#e2445c;--gold:#e8a600;--line:#ddd7f7;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+:root{--bg:#f3f0ff;--card:rgba(255,255,255,.82);--ink:#1b1740;--mut:#645f8c;--ac:#5b4bff;--ac2:#b14bff;--ok:#16a765;--bad:#e2445c;--gold:#e8a600;--line:#ddd7f7;color-scheme:light;box-sizing:border-box;}
 @media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0a091d;--card:rgba(24,22,58,.82);--ink:#ecebff;--mut:#a09dcc;--ac:#8b7dff;--ac2:#c27bff;--ok:#2ecc87;--bad:#ff6b83;--gold:#ffd166;--line:#302d66;color-scheme:dark}}
 :root[data-theme="dark"]{--bg:#0a091d;--card:rgba(24,22,58,.82);--ink:#ecebff;--mut:#a09dcc;--ac:#8b7dff;--ac2:#c27bff;--ok:#2ecc87;--bad:#ff6b83;--gold:#ffd166;--line:#302d66;color-scheme:dark}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}*{box-sizing:border-box;margin:0}
@@ -227,6 +227,174 @@ html{-webkit-text-size-adjust:100%;overflow-x:hidden}body{min-height:100vh;min-h
 .cch{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
 .bd2{display:flex;gap:6px;align-items:center;margin-top:8px;font-size:.78rem;font-weight:700}.bd2.ok{color:var(--ok)}.bd2.warn{color:var(--bad)}.bd2.gen{color:var(--mut)}
 .dots2{display:inline-flex;gap:4px;padding:4px 0}.dots2 i{width:7px;height:7px;border-radius:50%;background:var(--mut);animation:bl2 1s infinite}.dots2 i:nth-child(2){animation-delay:.15s}.dots2 i:nth-child(3){animation-delay:.3s}@keyframes bl2{0%,80%,100%{opacity:.3}40%{opacity:1}}
+
+/* QUEST CROSS-DEVICE RESPONSIVE PATCH v1 */
+html{
+  width:100%;
+  min-width:320px;
+  min-height:100%;
+  overflow-x:hidden;
+  -webkit-text-size-adjust:100%;
+  scroll-padding-top:calc(82px + env(safe-area-inset-top,0px));
+}
+body{
+  width:100%;
+  min-width:320px;
+  max-width:100%;
+  min-height:100vh;
+  min-height:100dvh;
+  display:flex;
+  flex-direction:column;
+  overflow-x:hidden;
+  overflow-y:auto;
+  padding:0;
+}
+.top{
+  width:100%;
+  min-height:70px;
+  flex:0 0 auto;
+  padding:10px clamp(10px,3.2vw,22px);
+  gap:clamp(5px,1.4vw,10px);
+}
+main{
+  width:100%;
+  max-width:840px;
+  flex:1 0 auto;
+  min-width:0;
+  padding:0 clamp(10px,3.5vw,20px) calc(158px + env(safe-area-inset-bottom,0px));
+}
+#mascot{
+  left:0;
+  right:0;
+  bottom:0;
+  min-height:78px;
+  display:flex;
+  flex-direction:row-reverse;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  padding:8px 14px calc(10px + env(safe-area-inset-bottom,0px));
+  background:var(--card);
+  border-top:1px solid var(--line);
+  box-shadow:0 -8px 28px rgba(8,5,35,.18);
+  -webkit-backdrop-filter:blur(14px);
+  backdrop-filter:blur(14px);
+}
+#dog{
+  width:clamp(52px,13vw,62px);
+  max-height:68px;
+  height:auto;
+  flex:0 0 clamp(52px,13vw,62px);
+  margin:0;
+}
+#speech{
+  flex:1;
+  min-width:0;
+  max-width:none;
+  align-self:center;
+  font-size:clamp(.78rem,2.8vw,.9rem);
+  line-height:1.35;
+  overflow-wrap:anywhere;
+}
+.card{
+  width:100%;
+  min-width:0;
+}
+.btn,.gh,.opt,.uh{
+  max-width:100%;
+  min-width:0;
+}
+button{
+  touch-action:manipulation;
+}
+input,select,textarea{
+  max-width:100%;
+  font-size:16px;
+}
+@media(max-width:390px){
+  .top{padding-left:9px;padding-right:9px;gap:5px}
+  .brand{gap:5px;font-size:.96rem}
+  .brand .i{width:22px;height:22px}
+  .stats{gap:4px}
+  .pill{gap:3px;padding:4px 7px;font-size:.72rem}
+  .hb{padding:7px 9px}
+  main{padding-left:10px;padding-right:10px;padding-bottom:calc(166px + env(safe-area-inset-bottom,0px))}
+  .card{padding:16px;border-radius:21px}
+  #mascot{min-height:74px;padding-left:10px;padding-right:10px}
+  #dog{width:54px;flex-basis:54px;max-height:62px}
+}
+@media(max-height:700px) and (max-width:759px){
+  main{padding-bottom:calc(142px + env(safe-area-inset-bottom,0px))}
+  #mascot{min-height:68px}
+  #dog{width:50px;flex-basis:50px;max-height:58px}
+}
+@media(max-width:759px) and (display-mode:standalone){
+  body{padding-top:max(12px,env(safe-area-inset-top,0px))}
+  main{padding-bottom:calc(178px + max(env(safe-area-inset-bottom,0px),12px))}
+  #mascot{
+    padding-bottom:max(20px,calc(env(safe-area-inset-bottom,0px) + 10px));
+    min-height:88px;
+  }
+}
+@media(max-width:759px) and (display-mode:fullscreen){
+  body{padding-top:max(12px,env(safe-area-inset-top,0px))}
+  main{padding-bottom:calc(178px + max(env(safe-area-inset-bottom,0px),12px))}
+  #mascot{
+    padding-bottom:max(20px,calc(env(safe-area-inset-bottom,0px) + 10px));
+    min-height:88px;
+  }
+}
+@media(min-width:760px){
+  body{display:block}
+  main{padding:0 18px 210px}
+  #mascot{
+    left:auto;
+    right:16px;
+    bottom:calc(12px + env(safe-area-inset-bottom,0px));
+    display:block;
+    width:136px;
+    min-height:0;
+    padding:0;
+    background:none;
+    border:0;
+    box-shadow:none;
+    -webkit-backdrop-filter:none;
+    backdrop-filter:none;
+  }
+  #dog{width:100%;max-height:none;margin:0}
+  #speech{
+    position:absolute;
+    right:8px;
+    bottom:100%;
+    width:220px;
+    max-width:220px;
+    padding:10px 13px;
+    background:var(--card);
+    color:var(--ink);
+    border:1px solid var(--line);
+    border-radius:16px 16px 4px 16px;
+    font-size:.84rem;
+    opacity:0;
+    transform:translateY(8px) scale(.9);
+    transition:.35s cubic-bezier(.2,1.4,.3,1);
+    -webkit-backdrop-filter:blur(10px);
+    backdrop-filter:blur(10px);
+    pointer-events:none;
+    display:block;
+    overflow:visible;
+  }
+  #mascot.talk #speech{opacity:1;transform:none}
+}
+@media(orientation:landscape) and (max-height:520px){
+  .top{min-height:58px;padding-top:6px;padding-bottom:6px}
+  main{padding-bottom:calc(118px + env(safe-area-inset-bottom,0px))}
+  #mascot{min-height:62px;padding-top:5px;padding-bottom:7px}
+  #dog{width:46px;flex-basis:46px;max-height:52px}
+}
+@media(prefers-reduced-motion:reduce){
+  #dog{animation:none!important}
+}
+
 </style>
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png" type="image/png">
 <script>window.PWA=1;if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol)){window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})})}</script>
