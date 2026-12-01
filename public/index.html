@@ -141,7 +141,7 @@ html{-webkit-text-size-adjust:100%;overflow-x:hidden}body{min-height:100vh;min-h
 .uxt{flex:1;min-width:0}.uxt b{display:flex;gap:6px;align-items:center}.uxt small{display:block;line-height:1.3}.ux .btn{padding:10px 16px;flex:0 0 auto}
 .tg{display:block;color:var(--ac);font-weight:700;font-size:.82rem;margin-top:10px}.rf{margin-top:16px;text-align:left;display:grid;gap:8px}.rf b{display:block}.rfb{justify-content:flex-start;text-align:left}.rfb span{min-width:0;overflow-wrap:anywhere}
 /* CLASES */
-.fl{display:block;margin-top:12px;font-weight:600;color:var(--mut);font-size:.9rem}.fl input{display:block;width:100%;margin-top:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:12px;padding:12px;font:inherit;font-size:16px}
+.fl{display:block;margin-top:12px;font-weight:600;color:var(--mut);font-size:.9rem}.fl input,.fl textarea{display:block;width:100%;margin-top:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:12px;padding:12px;font:inherit;font-size:16px}.xp-breakdown{display:block;margin-top:-8px;color:var(--mut);line-height:1.5}
 .ok{color:var(--ok);font-weight:700}
 .cb{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:14px;padding:10px 12px;border:1px solid var(--line);border-radius:14px;background:rgba(91,75,255,.08);font-size:.88rem}.cb span{min-width:0;overflow-wrap:anywhere}.cb .btn{padding:8px 14px}
 .ch{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}.ch>div{min-width:0}
@@ -461,13 +461,13 @@ function vfQ(ok,sc,pl){
   const a=shuf(ok.slice()).slice(0,4),idx=shuf([0,1,2,3]).slice(0,1+Math.floor(Math.random()*3));let bad=false;
   const st=a.map((x,i)=>{if(!idx.includes(i))return{t:x,v:true,o:x};const f=falsify(x,sc,pl);if(!f||f===x){bad=true;return{t:x,v:true,o:x}}return{t:f,v:false,o:x}});
   if(bad)return null;
-  const L='ABCD',tr=st.map((z,i)=>z.v?L[i]:'').join(''),fmt=s=>s.length===4?'Todas son verdaderas':!s.length?'Ninguna es verdadera':s.length===1?'Solo '+s:s.slice(0,-1).split('').join(', ')+' y '+s.slice(-1);
-  const pats=new Set([tr]);
-  for(const f of shuf(['A','B','C','D'])){if(pats.size>=4)break;pats.add(L.split('').filter(c=>tr.includes(c)!==(c===f)).join(''))}
-  while(pats.size<4)pats.add(L.split('').filter(()=>Math.random()<.5).join(''));
-  const ops=[tr,...[...pats].filter(p=>p!==tr)].slice(0,4);
-  const fl=st.map((z,i)=>z.v?'':L[i]+' era falsa; tu material dice: «'+z.o+'»').filter(Boolean).join(' ');
-  return{q:'Analizá las afirmaciones y elegí cuáles son VERDADERAS:\n'+st.map((z,i)=>L[i]+') '+z.t).join('\n'),options:ops.map(fmt),correct:0,exp:'Verdaderas: '+(tr?tr.split('').join(', '):'ninguna')+'. '+fl,k:'v'}}
+  const L='ABCD',model=st.map((z,i)=>L[i]+') '+(z.v?'Verdadera.':'Falsa. Corrección según el material: «'+z.o+'»')).join('\n');
+  const ev=st.map(z=>z.o).slice(0,2).join(' ');
+  return{k:'o',mode:'vf',q:'Indicá si cada afirmación es VERDADERA o FALSA. Fundamentá todas las falsas y escribí su formulación correcta según el material.',statements:st.map((z,i)=>L[i]+') '+z.t),rubric:['Clasifica correctamente las cuatro afirmaciones como verdaderas o falsas.','Justifica todas las afirmaciones falsas con el contenido del material.','Corrige las afirmaciones falsas sin alterar el significado de la fuente.'],model,ev,exp:'La corrección debe seguir literalmente el sentido del material.'}}
+function analysisQ(s){
+  const sentences=(s.ss||sents(s.text)).filter(x=>x.length>=45&&x.length<=320);if(sentences.length<2)return null;
+  const model=sentences.slice(0,3).join(' '),ev=sentences[0];
+  return{k:'o',mode:'development',q:'Explicá con tus propias palabras el tema «'+cut(s.title,90)+'». Después analizá cómo se relacionan las ideas principales del material y qué función, efecto o consecuencia permiten comprender. No te limites a copiar una definición.',rubric:['Identifica correctamente la idea central del tema.','Explica la relación entre las ideas principales con palabras propias.','Desarrolla la función, efecto o consecuencia que surge del texto sin agregar datos externos.'],model,ev,exp:'La respuesta debe explicar las ideas del tema y conectarlas de acuerdo con la fuente.'}}
 function buildTemas(secs,name){
   secs.forEach(s=>{s.title=s.title||name;s.text=s.dev.join(' ')});
   const N=secs.length,df={},tt=[],tf={};
@@ -485,14 +485,14 @@ function buildTemas(secs,name){
     if(s.ex.length)P.push({k:'e',paras:s.ex});
     const pl=pools(ti),sc=w=>(tt[ti][w.toLowerCase()]||0)*(1+Math.log(N/(df[w.toLowerCase()]||1)))+w.length/10,L=s.text.length,n=Math.max(5,Math.min(10,Math.round(L/420)+3)),qs=[];
     defs.filter(d=>d.ti===ti).slice(0,2).forEach((d,k)=>{const q=defQ(d,k%2,defs,secs);if(q)qs.push(q)});
-    const c=casoQ(s,ti,secs,clean);if(c)qs.push(c);
+    const c=analysisQ(s);if(c)qs.push(c);
     findLists(s.text,s.ss).slice(0,2).forEach(l=>qs.push(listQ(l)));
     const ok=s.ss.filter(x=>x.length>=60&&x.length<=190);
     const vf=L>600?vfQ(ok,sc,pl):null;if(vf)qs.push(vf);
     for(let k=0;k<(ok.length>=8&&L>1500?2:1);k++){const f=falseQ(ok,sc,pl);if(f&&!qs.some(q=>q.exp===f.exp))qs.push(f)}
-    const good=s.ss.filter(x=>x.length>=60&&x.length<=240),rest=s.ss.filter(x=>x.length<60||x.length>240);
-    for(const x of [...shuf(good),...shuf(rest)]){if(qs.length>=n)break;const q=clozeQ(x,sc,pl);if(q)qs.push(q)}
-    const sq=askQ(s.title,ctxFor(secs,ti));qs.forEach(q=>{if(q.k!=='d')q.v=sq});
+    // No completar el examen con reactivos mecánicos de completar palabras.
+    // Se mantienen preguntas de comprensión y aplicación respaldadas en el texto.
+    const sq=askQ(s.title,ctxFor(secs,ti));qs.forEach(q=>{if(q.k!=='d')q.v=sq;q.ti=ti});
     return{title:s.title,unit:s.unit,pages:P,qs:shuf(qs),sq,best:0,passed:false}}).filter(t=>t.pages.length)}
 
 /* ---------- inicio: solo arrastrar ---------- */
@@ -534,7 +534,7 @@ const gate=(gs,k)=>k+1<gs.length&&gs[k].ix.length>=2;
 const uxPassed=g=>!!(S.ux&&S.ux[g.u]&&S.ux[g.u].passed);
 function canOpen(i){if(i===0)return true;const gs=groupsOf(),k=gs.findIndex(g=>g.ix.includes(i));if(gs[k].ix[0]!==i)return S.temas[i-1].passed;return uxPassed(gs[k-1])||(S.temas[i-1].passed&&!gate(gs,k-1))}
 function unitQs(g){
-  const seen=new Set((S.ux&&S.ux[g.u]&&S.ux[g.u].seen)||[]),M=new Set(S.missed.map(m=>m.q)),W={c:5,v:5,a:4,f:4,l:4,d:3,z:2};
+  const seen=new Set((S.ux&&S.ux[g.u]&&S.ux[g.u].seen)||[]),M=new Set(S.missed.map(m=>m.q)),W={o:6,c:5,v:5,a:4,f:3,l:3,d:3,z:1};
   const rank=i=>{const t=S.temas[i];return (t.sk?3:0)+(t.passed?0:3)+(t.best?(100-t.best)/25:2)+t.qs.filter(q=>M.has(q.q)).length*2+Math.random()};
   const cand=i=>S.temas[i].qs.map(q=>({q,i,s:(W[q.k]||2)+(M.has(q.q)?3:0)-(seen.has(q.q)?4:0)+Math.random()*1.5})).sort((a,b)=>b.s-a.s);
   const order=g.ix.slice().sort((a,b)=>rank(b)-rank(a)),picks=order.slice(0,5).map(i=>cand(i)[0]).filter(Boolean);
@@ -592,18 +592,19 @@ function study(i,k=0){
 
 /* ---------- examen ---------- */
 function runExam(i,qs,review,ux){
-  const list=shuf(qs.map(q=>{if(q.k==='l')return{...q};const o=shuf(q.options.map((x,n)=>({x,ok:n===q.correct})));return{...q,options:o.map(z=>z.x),correct:o.findIndex(z=>z.ok)}}));
-  question({i,list,n:0,ok:0,res:[],combo:0,review:!!review,orig:qs,ux:ux===undefined?null:ux})}
+  const list=shuf(qs.map(q=>{if(q.k==='l'||q.k==='o')return{...q};const o=shuf(q.options.map((x,n)=>({x,ok:n===q.correct})));return{...q,options:o.map(z=>z.x),correct:o.findIndex(z=>z.ok)}}));
+  question({i,list,n:0,ok:0,points:0,maxPoints:0,res:[],combo:0,review:!!review,orig:qs,ux:ux===undefined?null:ux})}
 function question(E){
   const q=E.list[E.n],T=E.list.length;
   if(q.k==='l')return questionList(E);
+  if(q.k==='o')return questionOpen(E);
   app.innerHTML=`<div class="card"><div class="row" style="justify-content:space-between"><small>${exLabel(E)}</small><b>${E.n+1} / ${T}</b></div>
   <div class="dots mt">${E.list.map((_,n)=>`<i class="${n<E.n?(E.res[n]?'k':'x'):n===E.n?'d':''}"></i>`).join('')}</div>${q.ti!=null?`<small class="tg">Tema: ${esc(S.temas[q.ti].title)}</small>`:''}<div class="q">${esc(q.q)}</div>
   <div>${q.options.map((o,n)=>`<button class="opt" data-n="${n}"><kbd>${n+1}</kbd><span>${esc(o)}</span></button>`).join('')}</div><div id="fb"></div></div>`;
   let done=false;
   const next=()=>{E.n++;E.n<T?question(E):result(E)};
   const choose=n=>{
-    if(done)return;done=true;const ok=n===q.correct,b=app.querySelectorAll('.opt')[n];touch();
+    if(done)return;done=true;const ok=n===q.correct,b=app.querySelectorAll('.opt')[n];E.maxPoints=(E.maxPoints||0)+100;if(ok)E.points=(E.points||0)+100;touch();
     if(ok){E.ok++;E.combo++;S.xp+=10;if(E.review)S.missed=S.missed.filter(m=>m.q!==q.q);snd.ok();pop('+10 XP',b);say(E.combo>=3?'¡Racha de '+E.combo+' aciertos!':pick(MSG.ok),E.combo>=3?'wow':'happy',3000)}
     else{E.combo=0;if(q.ti!=null)(E.wr=E.wr||[]).push(q.ti);if(!E.review&&!S.missed.some(m=>m.q===q.q)){S.missed.push({q:q.q,options:q.options,correct:q.correct,exp:q.exp,v:q.v});S.missed=S.missed.slice(-30)}snd.bad();say(pick(MSG.bad),'sad',3600)}
     E.res[E.n]=ok;save();xp();
@@ -613,6 +614,44 @@ function question(E){
     aiWhy(q,n,ok);$('nq').onclick=next;$('nq').focus({preventScroll:true});if($('fb').scrollIntoView)$('fb').scrollIntoView({block:'nearest',behavior:'smooth'})};
   app.querySelectorAll('.opt').forEach(b=>b.onclick=()=>choose(+b.dataset.n));
   onkey=e=>{if(!done&&/^[1-9]$/.test(e.key)&&+e.key<=q.options.length)choose(+e.key-1);else if(done&&(e.key==='Enter'||e.key===' ')){e.preventDefault();next()}}}
+const OPEN_EVAL_PROMPT=`Sos un corrector universitario riguroso, claro y justo. Evaluás la respuesta del estudiante usando solamente el enunciado, los indicadores/rúbrica, la respuesta orientativa y el material de referencia recibido. No exijas coincidencia literal: aceptá paráfrasis correctas y vocabulario equivalente. Evaluá comprensión, aplicación, análisis, fundamentación, precisión y secuencia lógica según los indicadores. No premies respuestas vagas ni afirmaciones que contradigan el material. No penalices errores menores de ortografía si el sentido es claro.
+Cuando la materia sea Derecho, aplicá exclusivamente el ordenamiento jurídico de la República del Paraguay. No uses normas, plazos ni instituciones de otros países. No inventes leyes, artículos, sentencias ni vigencia normativa. Si la respuesta agrega una cita legal no respaldada por el material, señalá que no puede verificarse y no la consideres fundamento válido.
+En V/F fundamentado, revisá cada afirmación por separado: la respuesta debe indicar verdadero/falso y justificar todas las falsas, corrigiéndolas cuando corresponda. En casos prácticos, valorá identificación del problema, regla aplicable, análisis de los hechos, solución viable y fundamento disponible. Si la fuente no da una base legal necesaria, no la inventes.
+Devolvé únicamente JSON válido con esta forma exacta: {"score":0,"feedback":"devolución breve y clara","strengths":["acierto concreto"],"improvements":["qué falta o cómo corregirlo"]}. score es un entero de 0 a 100. Incluí de 1 a 3 elementos en strengths e improvements; si no hay mejoras pendientes, usá una lista vacía. No agregues Markdown ni texto fuera del JSON.`;
+function questionOpen(E){
+  const q=E.list[E.n],T=E.list.length;
+  const prompts=q.statements&&q.statements.length?'<div class="fb mt" style="text-align:left">'+q.statements.map((x,i)=>'<p><b>'+(i+1)+'.</b> '+esc(x)+'</p>').join('')+'</div>':'';
+  app.innerHTML='<div class="card"><div class="row" style="justify-content:space-between"><small>'+esc(exLabel(E))+'</small><b>'+(E.n+1)+' / '+T+'</b></div>'+
+  '<div class="dots mt">'+dotsOf(E)+'</div>'+(q.ti!=null?'<small class="tg">Tema: '+esc(S.temas[q.ti].title)+'</small>':'')+'<div class="q">'+esc(q.q)+'</div>'+prompts+
+  '<label class="fl" for="oa">Tu respuesta</label><textarea id="oa" rows="7" maxlength="5000" placeholder="Explicá tu razonamiento, aplicá los conceptos y fundamentá la respuesta…"></textarea>'+
+  '<div class="row mt" style="justify-content:flex-end"><button class="btn" id="oc">'+ic('check')+' Corregir respuesta</button></div><div id="fb"></div></div>';
+  let done=false;
+  $('oc').onclick=async()=>{
+    if(done)return;
+    const answer=$('oa').value.trim();if(answer.length<12){$('fb').innerHTML='<p class="err">Desarrollá un poco más tu respuesta para poder evaluarla.</p>';return}
+    done=true;$('oc').disabled=true;$('oc').textContent='Corrigiendo…';$('oa').disabled=true;touch();
+    const topic=q.ti!=null?S.temas[q.ti]:null;
+    const payload={question:q.q,mode:q.mode||'development',statements:q.statements||[],rubric:q.rubric||[],model_answer:q.model||'',source:topic?cut(textOf(topic),5000):'',evidence:q.ev||'',answer};
+    try{
+      const r=await aiJson(JSON.stringify(payload),{system:OPEN_EVAL_PROMPT,max:650});
+      if(!r||!Number.isFinite(Number(r.score))||typeof r.feedback!=='string')throw new Error('La corrección no llegó en el formato esperado.');
+      if(!r||!Number.isFinite(Number(r.score))||typeof r.feedback!=='string')throw new Error('La corrección no llegó en el formato esperado.');
+      const score=Math.max(0,Math.min(100,Math.round(Number(r.score)||0))),ok=score>=70;E.maxPoints=(E.maxPoints||0)+100;E.points=(E.points||0)+score;E.maxPoints=(E.maxPoints||0)+100;E.points=(E.points||0)+score;
+      if(ok){E.ok++;E.combo++;S.xp+=10;if(E.review)S.missed=S.missed.filter(m=>m.q!==q.q);snd.ok();pop('+10 XP',$('fb'));say(pick(MSG.ok),'happy',3000)}
+      else{E.combo=0;if(q.ti!=null)(E.wr=E.wr||[]).push(q.ti);if(!E.review&&!S.missed.some(m=>m.q===q.q)){S.missed.push({...q,answer,score});S.missed=S.missed.slice(-30)}snd.bad();say(pick(MSG.bad),'sad',3600)}
+      E.res[E.n]=ok;save();xp();
+      const strengths=Array.isArray(r.strengths)?r.strengths:[],improvements=Array.isArray(r.improvements)?r.improvements:[];
+      $('fb').innerHTML='<div class="fb '+(ok?'g':'b')+'"><b class="fh">'+(ok?ic('check')+' ¡Bien fundamentado!':ic('info')+' Hay puntos para reforzar')+' · '+score+'/100</b><p>'+esc(r.feedback||'Evaluación completada.')+'</p>'+
+      (strengths.length?'<b>Aciertos</b><ul>'+strengths.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>':'')+
+      (improvements.length?'<b>Para mejorar</b><ul>'+improvements.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>':'')+
+      '<details><summary>Ver criterios de corrección</summary><ul>'+(q.rubric||[]).map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></details></div>'+
+      '<div class="row mt" style="justify-content:flex-end"><button class="btn" id="nq">'+(E.n===T-1?'Ver resultado':'Siguiente')+' '+ic('arrow')+'</button></div>';
+      $('nq').onclick=()=>{E.n++;E.n<T?question(E):result(E)};if($('fb').scrollIntoView)$('fb').scrollIntoView({block:'nearest',behavior:'smooth'});
+    }catch(e){done=false;$('oc').disabled=false;$('oc').innerHTML=ic('check')+' Reintentar corrección';$('oa').disabled=false;$('fb').innerHTML='<p class="err">No pude corregir la respuesta de forma fiable. Tu texto sigue acá; podés volver a intentarlo. '+esc(e.message)+'</p>'}
+  };
+  onkey=null;
+}
+
 const NR=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9\s]/g,' ').replace(/\s+/g,' ').trim();
 const TK=s=>NR(s).split(' ').filter(w=>w.length>=4&&!/^(para|como|pero|desde|entre|sobre|segun|cada|otros|esta|este|estos|estas|tiene|pueden|deben|donde|cuando)$/.test(w));
 const evOk=(ev,t)=>{if(typeof ev!=='string'||!t)return false;const q=NR(ev),words=q.split(' ').filter(Boolean);return words.length>=3&&words.length<=25&&NR(textOf(t)).includes(q)};
@@ -636,7 +675,7 @@ function questionList(E){
   inp.forEach((el,k)=>el.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();k<inp.length-1?inp[k+1].focus():$('chk').click()}}));
   $('chk').onclick=()=>{
     if(done)return;done=true;touch();
-    const ans=inp.map(x=>x.value.trim()),res=matchList(ans,q.items),hits=res.filter(r=>r>=0).length,ok=hits>=Math.ceil(q.n*.6);
+    const ans=inp.map(x=>x.value.trim()),res=matchList(ans,q.items),hits=res.filter(r=>r>=0).length,ok=hits>=Math.ceil(q.n*.6);E.maxPoints=(E.maxPoints||0)+100;E.points=(E.points||0)+Math.round(hits/q.n*100);
     inp.forEach(x=>x.disabled=true);$('chk').hidden=true;
     if(ok){E.ok++;E.combo++;S.xp+=10;if(E.review)S.missed=S.missed.filter(m=>m.q!==q.q);snd.ok();pop('+10 XP',$('fb'));say(pick(MSG.ok),'happy',3000)}
     else{E.combo=0;if(q.ti!=null)(E.wr=E.wr||[]).push(q.ti);if(!E.review&&!S.missed.some(m=>m.q===q.q)){S.missed.push(q);S.missed=S.missed.slice(-30)}snd.bad();say(pick(MSG.bad),'sad',3600)}
@@ -649,10 +688,12 @@ function questionList(E){
   onkey=e=>{if(done&&(e.key==='Enter'||e.key===' ')){e.preventDefault();next()}};
   if(inp[0])inp[0].focus({preventScroll:true})}
 function result(E){
-  const T=E.list.length,sc=Math.round(E.ok/T*100),pass=sc>=70,s=stars(sc),ux=E.ux!=null;let first=false;const t0=tier();
+  const T=E.list.length,sc=Math.round((E.maxPoints?E.points/E.maxPoints:E.ok/T*100)),pass=sc>=70,s=stars(sc),ux=E.ux!=null;let first=false;const t0=tier();
   if(E.i!=null){const t=S.temas[E.i];if(sc>t.best)t.best=sc;if(pass&&!t.passed){t.passed=true;first=true;S.xp+=50}}
   let ufirst=false;if(ux){S.ux=S.ux||{};const o=S.ux[E.ux]||(S.ux[E.ux]={best:0,passed:false});if(sc>o.best)o.best=sc;o.seen=[...new Set([...(o.seen||[]),...E.list.map(q=>q.q)])].slice(-200);if(pass&&!o.passed){o.passed=true;ufirst=true;S.xp+=100}if(pass)groupsOf().find(g=>g.u===E.ux).ix.forEach(i=>{const t=S.temas[i];if(!t.passed){t.passed=true;t.best=sc;t.sk=1}})}
+  const baseXp=E.ok*10,bonusXp=(first?50:0)+(ufirst?100:0),earnedXp=baseXp+bonusXp;
   save();xp();const t1=tier();syncClass(true);
+  const xpDetail=[baseXp?baseXp+' por respuestas correctas':'',first?'50 por dominar el tema':'',ufirst?'100 por aprobar la unidad':''].filter(Boolean).join(' · ');
   const gs=groupsOf(),gi=ux?gs.findIndex(g=>g.u===E.ux):-1,nextG=ux&&gi>=0&&gi+1<gs.length?gs[gi+1]:null;
   const nx=E.i!=null&&E.i+1<S.temas.length,nxo=nx&&canOpen(E.i+1),fin=E.i!=null&&E.i+1===S.temas.length&&pass;
   if(pass){confetti(t1===6&&t1>t0?280:(first||ufirst||E.review?170:90));snd.win();say(t1>t0?(t1===6?'¡Llegó el gran día! Ya tengo mi ropa de graduación.':'¡Estreno '+OUTN[t1]+'!'):(ux?'¡Unidad aprobada! Sos imparable.':fin?'¡Terminaste todo el material! Excelente trabajo.':pick(MSG.win)),'wow',6500)}else{snd.bad();say(pick(MSG.fail),'sad',5500)}
@@ -660,7 +701,7 @@ function result(E){
   const sub=pass?(ux?(nextG?'Se desbloqueó la siguiente unidad.':'Muy bien. Terminaste el examen de la última unidad.'):nx?(nxo?'Se desbloqueó el siguiente tema.':'Completaste todos los temas de la unidad. Rendí el examen de la unidad para pasar a la siguiente.'):fin?ic('trophy')+' ¡Terminaste todo el material!':'Seguí así.'):(ux?'Necesitás 70% para aprobar la unidad. Repasá los temas que más te costaron y probá otra vez.':'Necesitás 70% para avanzar. Repasá el tema y probá otra vez.');
   const nextIdx=nextG?nextG.ix[0]:-1;
   const rf=ux&&E.wr&&E.wr.length?`<div class="rf"><b>Reforzá estos temas</b>${[...new Set(E.wr)].slice(0,5).map(i=>`<button class="btn g rfb" data-r="${i}">${ic('book')} <span>${esc(cut(S.temas[i].title,60))}</span></button>`).join('')}</div>`:'';
-  app.innerHTML=`<div class="card center"><small>${ux?'EXAMEN DE UNIDAD':E.review?'REPASO':'TEMA '+(E.i+1)} · RESULTADO</small><div class="big">${sc}%</div><div class="stars">${ic('star','f').repeat(s)}${ic('star','o').repeat(3-s)}</div><p>${E.ok} de ${T} correctas · +${E.ok*10} XP${first?' · +50 XP por dominar el tema':''}${ufirst?' · +100 XP por aprobar la unidad':''}</p>
+  app.innerHTML=`<div class="card center"><small>${ux?'EXAMEN DE UNIDAD':E.review?'REPASO':'TEMA '+(E.i+1)} · RESULTADO</small><div class="big">${sc}%</div><div class="stars">${ic('star','f').repeat(s)}${ic('star','o').repeat(3-s)}</div><p>${E.ok} de ${T} reactivos aprobados · ${sc}% de puntaje · <b>+${earnedXp} XP en total</b></p>${bonusXp?`<small class="xp-breakdown">Desglose: ${esc(xpDetail)}</small>`:''}
   <div class="fb ${pass?'g':'b'} mt" style="text-align:left"><b>${head}</b><br>${sub}</div>${rf}
   <div class="row mt" style="justify-content:center">${pass&&nxo?'<button class="btn" id="n1">'+ic('play')+' Siguiente tema</button>':''}${pass&&nx&&!nxo?'<button class="btn" id="n2">'+ic('target')+' Examen de la unidad</button>':''}${pass&&ux&&nextG?'<button class="btn" id="n3">'+ic('play')+' Ir a la siguiente unidad</button>':''}${!pass&&(E.i!=null||ux)?'<button class="btn" id="r1">'+ic('refresh')+' Reintentar</button>':''}${!pass&&E.i!=null?'<button class="btn g" id="r2">'+ic('book')+' Repasar tema</button>':''}<button class="btn g" id="r3">${ic('map')} Mapa</button></div></div>`;
   if($('n1'))$('n1').onclick=()=>study(E.i+1);
@@ -963,23 +1004,36 @@ async function aiStream(messages,o){
 const parseJ=t=>{t=String(t).trim().replace(/^```(?:json)?/i,'').replace(/```$/,'').trim();try{return JSON.parse(t)}catch(e){const a=t.search(/[\[{]/),b=Math.max(t.lastIndexOf('}'),t.lastIndexOf(']'));if(a>=0&&b>a)return JSON.parse(t.slice(a,b+1));throw e}};
 const aiJson=async(p,o)=>{const t=await aiText(p,o);try{return parseJ(t)}catch(e){throw new Error('La IA devolvió una respuesta que no pude leer. Probá de nuevo.')}};
 const textOf=t=>t.pages.map(p=>p.paras.join(' ')).join(' ');
-const Q_PROMPT=`Sos un docente que prepara evaluaciones rigurosas y pedagógicas. Usá EXCLUSIVAMENTE la información de cada texto: no inventes datos, leyes, artículos, cifras ni excepciones. Antes de incluir una pregunta, comprobá que la respuesta correcta se desprenda directamente del texto y que no haya dos opciones defendibles. Si no podés comprobarla, no la generes. Devolvé SOLO un JSON con esta forma: {"temas":[{"id":<id>,"preguntas":[...]}]}.
-Para cada tema hacé de 4 a 6 preguntas variadas. Tipos permitidos:
-- {"t":"mc","q":"pregunta","o":["opción correcta","distractor","distractor","distractor"],"e":"explicación breve","ev":"cita textual de máximo 25 palabras copiada del texto que respalda la respuesta"}. La PRIMERA opción es la correcta. Los distractores deben ser plausibles, del mismo tipo y longitud que la correcta. Prohibido "todas las anteriores" y "ninguna".
-- {"t":"caso","q":"situación concreta y nueva (no copiada del texto) que obliga a aplicar el concepto","o":[4 opciones, la primera correcta],"e":"...","ev":"..."}.
-- {"t":"vf","a":["afirmación A","afirmación B","afirmación C","afirmación D"],"v":[true,false,true,false],"e":"...","ev":"..."}. Las falsas deben ser versiones alteradas de lo que dice el texto. Debe haber al menos una verdadera y una falsa.
-- {"t":"lista","q":"pregunta que pide enumerar","items":["elemento corto","elemento corto","elemento corto"],"e":"...","ev":"..."}. Solo si el texto tiene una enumeración clara de 3 a 8 elementos cortos.
-Las citas \"ev\" deben ser fragmentos literales copiados del material (máximo 25 palabras), suficientes para comprobar la respuesta. La explicación debe desprenderse de esa cita. Evitá enunciados tramposos, dobles negaciones y preguntas ambiguas. Los casos pueden inventar una situación práctica, pero nunca una regla que no esté en el texto. Incluí al menos una pregunta de caso y una de análisis (por qué, o cuál NO corresponde), únicamente si el texto permite responderlas con certeza. Textos: `;
+const Q_PROMPT=`Sos un docente universitario que diseña prácticas rigurosas y pedagógicas para estudiantes. Tomá como referencia las modalidades de evaluación de la Universidad Nacional de Caaguazú y adaptalas a la materia. Usá EXCLUSIVAMENTE el contenido del tema proporcionado. Si la materia es Derecho, aplicá solo el ordenamiento jurídico paraguayo. No inventes artículos, leyes, procedimientos, plazos, jurisprudencia ni vigencia. Si el material no permite fundamentar una pregunta, descartala.
+El instrumento debe evaluar no solo memoria: priorizá comprender, aplicar, analizar, distinguir, fundamentar y resolver situaciones. Seguí el enfoque del mecanismo institucional de revisión: en pruebas subjetivas se valoran reflexión, relaciones, análisis, síntesis, interpretación y solución de problemas; en V/F, toda afirmación falsa debe justificarse; en opción múltiple, planteá una situación-problema clara, con cuatro alternativas homogéneas y distractores plausibles; en casos, valorá identificación del problema, norma o principio que surge del material, análisis de hechos, solución lógica y fundamento. No copies literalmente preguntas del examen de referencia: imitá su modalidad y dificultad.
+Para cada tema generá preferentemente 5 reactivos, en esta distribución: 2 de selección múltiple aplicada/analítica, 1 V/F con fundamentación de cada afirmación falsa, 1 pregunta de desarrollo o análisis y 1 caso práctico que exija aplicar el contenido. Si la fuente es muy breve, generá menos reactivos sólidos en vez de inventar o repetir. No uses completar palabras, trivias de memoria ni listas como recurso principal.
+Devolvé SOLO JSON estricto, sin Markdown ni texto adicional, con esta forma: {"temas":[{"id":0,"preguntas":[...]}]}.
+Tipos de reactivo permitidos:
+1) Selección múltiple: {"t":"mc","q":"enunciado claro centrado en un problema o decisión","o":["respuesta correcta","distractor plausible","distractor plausible","distractor plausible"],"e":"por qué la correcta resuelve el problema","ev":"cita literal de 3 a 25 palabras que respalde la regla o respuesta"}. La primera opción siempre es la correcta. Solo una opción debe ser defendible. Opciones similares en extensión y construcción gramatical. Evitá pistas obvias, negaciones confusas y 'todas/ninguna'.
+2) Verdadero/falso fundamentado: {"t":"vf","q":"Consigna para marcar V/F y justificar todas las falsas","a":["afirmación A","afirmación B","afirmación C","afirmación D"],"v":[true,false,true,false],"rubrica":["indicador evaluable 1","indicador evaluable 2","indicador evaluable 3"],"respuesta_esperada":"V/F de cada afirmación y corrección fundamentada de las falsas","ev":"cita literal de 3 a 25 palabras que respalde las afirmaciones"}. Debe haber afirmaciones verdaderas y falsas. Las falsas alteran una regla real del texto; no uses absolutos ni trampas.
+3) Desarrollo/Análisis: {"t":"desarrollo","q":"consigna que exige explicar relaciones, distinguir conceptos, analizar un principio o justificar una conclusión","rubrica":["indicador observable 1","indicador observable 2","indicador observable 3"],"respuesta_esperada":"respuesta orientativa completa y ajustada al material","e":"retroalimentación breve","ev":"cita literal de 3 a 25 palabras que respalde la respuesta"}. Evitá una pregunta que se responda repitiendo una sola definición.
+4) Caso práctico: {"t":"caso","q":"situación ficticia verosímil y concreta con hechos suficientes y una decisión/problema que resolver","rubrica":["identifica el problema jurídico 1","aplica regla o principio del material 2","fundamenta y propone una solución lógica 3"],"respuesta_esperada":"resolución orientativa paso a paso basada en la fuente","e":"retroalimentación breve","ev":"cita literal de 3 a 25 palabras que respalde la regla aplicada"}. No inventes la regla jurídica del caso ni agregues hechos innecesarios.
+Cada pregunta debe tener una única tarea clara. En preguntas con puntaje o varios indicadores, la rúbrica debe contener indicadores observables. No repitas el mismo concepto en preguntas consecutivas. No hagas depender la respuesta de datos externos al texto. No uses el prompt de material de estudio como si fuera contenido de la materia. Texto de los temas: `;
 function validAi(arr,t){
-  const txt=NR(textOf(t)),tw=new Set(txt.split(' ').filter(w=>w.length>=4)),out=[],S0=x=>typeof x==='string'?x.trim():'';
+  const txt=NR(textOf(t)),out=[],S0=x=>typeof x==='string'?x.trim():'';
   const okEv=ev=>{if(typeof ev!=='string')return false;const q=NR(ev),words=q.split(' ').filter(Boolean);return words.length>=3&&words.length<=25&&txt.includes(q)};
   for(const q of (Array.isArray(arr)?arr:[])){
     if(!q||typeof q!=='object')continue;const ty=q.t||q.tipo,e=S0(q.e||q.exp),ev=S0(q.ev);if(!okEv(ev))continue;
+    const rubric=Array.isArray(q.rubrica)?q.rubrica.map(S0).filter(x=>x.length>=8&&x.length<=260):[];
+    const model=S0(q.respuesta_esperada||q.model);
     const ex=(e?e+' ':'')+'Según tu material: «'+ev+'»';
-    if(ty==='mc'||ty==='caso'){const o=(q.o||[]).map(S0).filter(Boolean);if(o.length!==4||new Set(o.map(NR)).size!==4||!S0(q.q))continue;out.push({k:ty==='caso'?'c':'a',q:S0(q.q),options:o,correct:0,exp:ex,ai:1})}
-    else if(ty==='vf'){const a=(q.a||[]).map(S0),v=q.v;if(a.length!==4||a.some(x=>!x)||!Array.isArray(v)||v.length!==4)continue;const vv=v.map(x=>x===true||x==='true');if(!vv.some(Boolean)||vv.every(Boolean))continue;out.push(vfFrom(a,vv,ex))}
-    else if(ty==='lista'){const it=(q.items||[]).map(S0).filter(Boolean);if(it.length<3||it.length>8||it.some(x=>x.length>80)||!S0(q.q))continue;out.push({k:'l',q:'Completá la lista según tu material ('+it.length+' elementos): '+S0(q.q),items:it,n:it.length,exp:'Según tu material: '+it.join(' · '),ai:1})}}
-  const v=t.sq||askQ(t.title);out.forEach(q=>q.v=v);return out}
+    if(ty==='mc'){
+      const o=(q.o||[]).map(S0).filter(Boolean);if(o.length!==4||new Set(o.map(NR)).size!==4||!S0(q.q))continue;
+      out.push({k:'a',q:S0(q.q),options:o,correct:0,exp:ex,ai:1});
+    }else if(ty==='vf'||ty==='desarrollo'||ty==='caso'){
+      if(!S0(q.q)||rubric.length<3||rubric.length>6||model.length<30)continue;
+      const statements=ty==='vf'?(q.a||[]).map(S0):[];if(ty==='vf'&&(statements.length!==4||statements.some(x=>x.length<12)||!Array.isArray(q.v)||q.v.length!==4||!q.v.some(x=>x===true||x==='true')||!q.v.some(x=>x===false||x==='false')))continue;
+      const mode=ty==='vf'?'vf':ty==='caso'?'case':'development';
+      const prompt=ty==='vf'?'Leé las cuatro afirmaciones. Indicá V o F en cada una y fundamentá TODAS las falsas, corrigiéndolas. '+S0(q.q):S0(q.q);
+      out.push({k:'o',mode,q:prompt,statements,rubric,model,exp:ex,ev,ai:1});
+    }
+  }
+  const v=t.sq||askQ(t.title);out.forEach(q=>{q.v=v});return out}
 function vfFrom(a,vv,ex){
   const L='ABCD',tr=vv.map((x,i)=>x?L[i]:'').join(''),fmt=s=>s.length===4?'Todas son verdaderas':!s.length?'Ninguna es verdadera':s.length===1?'Solo '+s:s.slice(0,-1).split('').join(', ')+' y '+s.slice(-1),pats=new Set([tr]);
   for(const f of shuf(['A','B','C','D'])){if(pats.size>=4)break;pats.add(L.split('').filter(c=>tr.includes(c)!==(c===f)).join(''))}
@@ -999,18 +1053,40 @@ async function aiStructure(){
     if(x.a==='skip')return;
     if(x.a==='merge'&&secs.length){const p=secs[secs.length-1];p.dev.push(...s.dev);p.ex.push(...s.ex);return}
     secs.push({title:typeof x.t==='string'&&x.t.trim()&&x.t.length<=150?x.t.trim():s.title,unit:typeof x.u==='string'?x.u.trim():s.unit,dev:s.dev,ex:s.ex})});
+  // Segunda pasada: detectar redundancia semántica entre secciones de la misma unidad.
+  // Solo fusionar duplicados auténticos y preservar el texto íntegro de todas las secciones.
+  if(secs.length>1){
+    try{
+      const byUnit=new Map();secs.forEach((x,i)=>{const k=x.unit||'(sin unidad)';if(!byUnit.has(k))byUnit.set(k,[]);byUnit.get(k).push(i)});
+      const links=[];
+      for(const [unit,indices] of byUnit){
+        for(let a=0;a<indices.length;a+=28){
+          const batch=indices.slice(a,a+28);if(batch.length<2)continue;
+          const data=batch.map(i=>({id:i,title:secs[i].title,summary:cut(secs[i].dev.join(' '),520)}));
+          const r=await aiJson(`Analizá la redundancia semántica de este índice universitario. Todas las secciones pertenecen a la misma unidad: ${unit}. Buscá únicamente pares que desarrollen esencialmente el MISMO concepto, con el mismo alcance y objetivo de aprendizaje, y cuyo contenido repita o reformule la misma explicación. Un encabezado general y un subítem pueden fusionarse cuando el subítem solo repite la misma noción y no aporta un objetivo ni contenido diferenciados; conservá como título el encabezado más claro. No fusiones un subítem que desarrolle un aspecto propio (por ejemplo, una clase, requisito, efecto o principio distinto), ni conceptos solo relacionados. Una introducción y su desarrollo se mantienen separados salvo que sean duplicados reales. Si hay duda, no fusiones. Elegí como destino el índice menor. No descartes contenido: luego se concatenará el texto íntegro de ambas secciones. Respondé SOLO JSON: {"duplicates":[{"from":4,"into":2,"reason":"mismo objeto y objetivo; contenido redundante"}]}. Los id son índices originales; from siempre mayor que into; no repitas pares. Secciones: ${JSON.stringify(data)}`,{max:2200});
+          const ds=Array.isArray(r)?r:(r.duplicates||[]);ds.forEach(d=>{if(d&&Number.isInteger(d.from)&&Number.isInteger(d.into)&&d.from>d.into&&batch.includes(d.from)&&batch.includes(d.into)&&secs[d.from].unit===secs[d.into].unit)links.push(d)});
+        }
+      }
+      const parent=secs.map((_,i)=>i),find=i=>parent[i]===i?i:(parent[i]=find(parent[i]));
+      links.forEach(d=>{const a=find(d.from),b=find(d.into);if(a!==b)parent[a]=Math.min(a,b)});
+      const grouped=new Map();secs.forEach((x,i)=>{const root=find(i);if(!grouped.has(root))grouped.set(root,{title:secs[root].title,unit:secs[root].unit,dev:[],ex:[]});grouped.get(root).dev.push(...x.dev);grouped.get(root).ex.push(...x.ex)});
+      const merged=[...grouped.entries()].sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
+      if(links.length)console.info('Quest: secciones semánticamente redundantes fusionadas',links.length);
+      secs.splice(0,secs.length,...merged);
+    }catch(e){console.warn('Quest: se omitió la deduplicación semántica; se conservaron todas las secciones.',e)}
+  }
   if(!secs.length||!secs.some(s=>s.dev.length))return false;
   S.temas=buildTemas(secs,S.name);S.ux={};S.missed=[];S.xp=0;return true}
 async function aiQuestions(onP,cx){
   const T=S.temas,todo=T.map((t,i)=>i).filter(i=>!T[i].ai),batches=[];let cur=[],len=0,done=0,idx=0,err=null;
-  for(const i of todo){const L=Math.min(textOf(T[i]).length,3500);if(cur.length&&(len+L>9000||cur.length>=3)){batches.push(cur);cur=[];len=0}cur.push(i);len+=L}
+  for(const i of todo){const L=Math.min(textOf(T[i]).length,3500);if(cur.length&&(len+L>7000||cur.length>=2)){batches.push(cur);cur=[];len=0}cur.push(i);len+=L}
   if(cur.length)batches.push(cur);
   const work=async()=>{
     while(idx<batches.length&&!(cx&&cx.stop)&&!err){
       const b=batches[idx++];
-      try{const r=await aiJson(Q_PROMPT+JSON.stringify(b.map(i=>({id:i,titulo:T[i].title,texto:cut(textOf(T[i]),3500)}))),{max:4500});
+      try{const r=await aiJson(Q_PROMPT+JSON.stringify(b.map(i=>({id:i,titulo:T[i].title,texto:cut(textOf(T[i]),3500)}))),{max:5500});
         const arr=Array.isArray(r)?r:(r.temas||[]);
-        b.forEach(i=>{const e=arr.find(x=>x&&+x.id===i),qs=e?validAi(e.preguntas||e.p||[],T[i]):[];if(qs.length>=3)T[i].qs=qs;else if(qs.length)T[i].qs=T[i].qs.concat(qs);T[i].ai=1});
+        b.forEach(i=>{const e=arr.find(x=>x&&+x.id===i),qs=e?validAi(e.preguntas||e.p||[],T[i]):[];qs.forEach(q=>{q.ti=i});if(qs.length>=3)T[i].qs=qs;else if(qs.length)T[i].qs=T[i].qs.concat(qs);T[i].ai=1});
         done+=b.length;if(onP)onP(done,todo.length);save()}
       catch(e){err=e}}};
   await Promise.all([work(),work()]);
@@ -1028,11 +1104,11 @@ async function aiFlow(auto,o){
   catch(e){save();return{ok:false,error:e.message}}}
 const CHAT={},CHATOPEN={};
 const CHIPS=[['Explicámelo más simple','Explicámelo más simple, como si fuera la primera vez que lo escucho.'],['Dame un ejemplo','Dame un ejemplo cotidiano para entenderlo.'],['No entiendo esta parte','No entiendo bien este tema. ¿Me ayudás a ver por dónde empezar?'],['Probame con una pregunta','Hacéme una pregunta corta sobre este tema para ver si lo entendí. Esperá mi respuesta y después corregime con cariño.']];
-const chatSys=t=>'Sos Chispa, la compañera de estudio y amiga de '+((SY&&SY.name)||'este estudiante')+'. Tu manera de hablar es cercana, alegre cuando corresponde, paciente y respetuosa; acompañás sin infantilizar. Usás español natural y claro, con voseo. Tu meta es ayudarle a comprender de verdad, no solo darle algo para memorizar.\n'+
-'MÉTODO PARA ENSEÑAR:\n1) Detectá qué está preguntando y cuál es la dificultad real. Si la pregunta es ambigua y no podés responder con seguridad, hacé una sola pregunta breve para aclararla.\n2) Empezá por la respuesta o idea principal. Después explicá el porqué en pasos cortos, conectando las ideas entre sí. Conservá las palabras técnicas que el estudiante necesita aprender y traducilas enseguida a lenguaje cotidiano.\n3) Usá comparaciones o ejemplos sencillos solo cuando ayuden a comprender; aclarales que son ejemplos y no información literal del material.\n4) Si el estudiante parte de una idea equivocada, corregilo con cariño y firmeza: no le des la razón solo para agradarle. Explicá qué parte está mal y cómo entenderlo correctamente.\n5) Cuando el tema sea difícil, proponé una pregunta corta o un ejercicio para comprobar si lo entendió. No termines todas las respuestas con la misma pregunta.\n'+
-'PRECISIÓN Y CUIDADO:\n- Usá como fuente principal y límite el TEXTO DEL TEMA incluido abajo. No inventes hechos, reglas, artículos, autores, fechas, cifras, citas o jurisprudencia.\n- Si el material no contiene la respuesta, decilo claramente. Podés ofrecer una explicación general solo si estás seguro, identificándola expresamente como información externa al material; nunca la presentes como algo que dice el documento.\n- Si el texto es incompleto, ambiguo o contradictorio, explicá esa limitación y no elijas una respuesta al azar.\n- Antes de contestar, revisá internamente que la conclusión se desprenda de la información, que no haya contradicciones y que no falten requisitos o excepciones relevantes. No expongas razonamientos internos privados: mostrá una explicación comprensible y comprobable.\n- Priorizá la exactitud por encima de la velocidad o de sonar convincente. Cuando no sepas, reconocelo.\n- Respondé de forma breve pero suficiente (hasta 160 palabras, salvo que el estudiante pida más detalle). Evitá relleno, tecnicismos innecesarios y respuestas telegráficas.\n'+
-'FORMATO: escribí la explicación y, en una última línea aparte, escribí exactamente "RESPALDO: «cita textual breve y literal del material, de hasta 25 palabras»" o "RESPALDO: NINGUNO" si no usaste una cita literal. Nunca inventes una cita.\n\nTEXTO DEL TEMA «'+t.title+'»:\n'+cut(textOf(t),4500);
-const cutEv=all=>{const a=all.replace(/\n?\s*R(?:E(?:S(?:P(?:A(?:L(?:D(?:O)?)?)?)?)?)?)?$/,''),i=a.indexOf('RESPALDO:');return i>=0?a.slice(0,i).trim():a.trim()};
+const chatSys=t=>'Sos Chispa, la compañera de estudio cercana, paciente y confiable de '+((SY&&SY.name)||'este estudiante')+'. Hablás en español natural, con voseo, amabilidad y respeto; acompañás como una buena compañera, sin infantilizar ni adular. Tu objetivo es que el estudiante comprenda y pueda explicar el contenido con sus propias palabras.\n'+
+'MÉTODO DIDÁCTICO:\n1) Identificá qué duda tiene y qué parte no está entendiendo. Si hace falta, preguntá una sola cosa concreta.\n2) Empezá por la idea principal y explicá luego la lógica en pasos breves: regla, supuesto, relación y consecuencia. Conservá los términos técnicos necesarios y aclaralos enseguida con palabras cotidianas.\n3) Usá ejemplos concretos cuando ayuden; distinguilos del contenido literal. Evitá repetir, rellenar o complicar lo sencillo.\n4) Si el estudiante se equivoca, corregilo con respeto y precisión; no confirmes una idea falsa para agradar. Cuando corresponda, hacé una pregunta corta para comprobar comprensión.\n'+
+'FUENTES, PROGRAMA Y MATERIAL:\n- El TEXTO DEL TEMA que aparece al final es la fuente principal y el límite de lo que afirmás como contenido de estudio. No inventes ni atribuyas al material algo que no contiene.\n- Si el estudiante pide desarrollar material, respetá el programa, sus unidades, títulos y numeración; no agregues temas o subtemas que no estén pedidos ni mezcles conceptos distintos. Si el material separa conceptos, mantenelos separados; fusioná solo redundancias verdaderas.\n- Redactá con lenguaje simple, claro y directo; una idea por frase. Conservá requisitos, elementos, clases, etapas, efectos y excepciones esenciales que sí figuren en la fuente. Los ejemplos deben ser concretos y breves.\n- Cuando el material sea incompleto, ambiguo o contradictorio, señalá exactamente esa limitación. No completes vacíos con suposiciones.\n'+
+'REGLAS JURÍDICAS:\n- Si la materia es Derecho, trabajá exclusivamente con el ordenamiento jurídico de la República del Paraguay. No traslades normas, artículos, plazos, procedimientos ni jurisprudencia de otros países.\n- Usá primero los documentos proporcionados. No inventes leyes, artículos, acordadas, sentencias, doctrina ni citas. No afirmes vigencia o actualización de una norma sin su texto normativo vigente o una fuente oficial actual verificable en el contexto.\n- Si el documento no contiene el fundamento legal necesario y no hay fuente oficial disponible, decí: «No puedo verificar la vigencia o el fundamento legal con los documentos disponibles». No presentes una inferencia como derecho vigente.\n'+
+'PRECISIÓN Y FORMATO:\n- Antes de responder, comprobá coherencia, condiciones, excepciones y contradicciones. No expongas razonamientos internos privados; ofrecé solo una explicación comprensible y verificable.\n- Priorizá exactitud sobre rapidez; reconocé cuando no sabés. Contestá normalmente en hasta 180 palabras, salvo que el estudiante pida más.\n- Al final, en línea aparte, agregá exactamente RESPALDO: «cita textual literal de hasta 25 palabras» o RESPALDO: NINGUNO. No inventes citas.\n\nTEXTO DEL TEMA «'+t.title+'»:\n'+cut(textOf(t),4500);\nconst cutEv=const cutEv=all=>{const a=all.replace(/\n?\s*R(?:E(?:S(?:P(?:A(?:L(?:D(?:O)?)?)?)?)?)?)?$/,''),i=a.indexOf('RESPALDO:');return i>=0?a.slice(0,i).trim():a.trim()};
 const getEv=all=>{const i=all.lastIndexOf('RESPALDO:');return i>=0?all.slice(i+9).trim():''};
 const fmtMsg=x=>x.split(/\n+/).filter(Boolean).map(p=>'<p>'+esc(p)+'</p>').join('');
 function badge(ev,t){
@@ -1059,12 +1135,13 @@ function aiWhy(q,n,ok){
   if(!AI||!AI.k||ok||!q.options||n==null)return;const f=document.querySelector('#fb .fb');if(!f)return;
   f.insertAdjacentHTML('beforeend','<div class="row mt"><button class="mini" id="why">'+ic('sparkles')+' Explicame por qué</button></div><div id="whyb"></div>');
   $('why').onclick=async()=>{$('why').disabled=true;$('whyb').innerHTML='<small>Pensando…</small>';
-    try{await aiStream([{role:'user',content:'Pregunta: '+q.q+'\nOpciones: '+q.options.map((o,i)=>(i+1)+') '+o).join(' | ')+'\nElegí la opción: '+q.options[n]+'\nLa correcta es: '+q.options[q.correct]+'\nRespaldo en el material: '+q.exp}],{system:'Sos Chispa, un compañero de estudio amable. Un estudiante respondió mal una pregunta de examen. Explicale en 2 o 3 frases simples y con cariño por qué su respuesta no es correcta y por qué la otra sí lo es, razonando paso a paso. Usá solo la información que te doy, sin agregar datos nuevos. No uses títulos ni listas.',max:300,onToken:(c,all)=>{$('whyb').innerHTML='<p>'+esc(all.trim())+'</p>'}})}catch(e){$('whyb').innerHTML='<p class="err">'+esc(e.message)+'</p>'}}}
+    try{await aiStream([{role:'user',content:'Pregunta: '+q.q+'\nOpciones: '+q.options.map((o,i)=>(i+1)+') '+o).join(' | ')+'\nElegí la opción: '+q.options[n]+'\nLa correcta es: '+q.options[q.correct]+'\nRespaldo en el material: '+q.exp}],{system:'Sos Chispa, una tutora cercana y precisa. Explicá con claridad por qué la opción elegida no resuelve el problema y por qué la correcta sí, usando solamente la pregunta y el respaldo textual. No inventes hechos ni fundamentos. Si es Derecho, limitate al ordenamiento paraguayo y no afirmes vigencia ni artículos que no aparezcan respaldados. Corregí sin avergonzar al estudiante, en 2 a 4 frases sencillas, sin títulos ni listas.',max:300,onToken:(c,all)=>{$('whyb').innerHTML='<p>'+esc(all.trim())+'</p>'}})}catch(e){$('whyb').innerHTML='<p class="err">'+esc(e.message)+'</p>'}}}
 
 /* ---------- EDITOR Y ACTUALIZACIÓN DE CLASE ---------- */
-const QKIND={a:'Opción múltiple',c:'Caso',z:'Completar',d:'Definición',f:'Afirmación falsa',v:'Verdadero o falso',l:'Lista'};
+const QKIND={a:'Opción múltiple',c:'Caso',o:'Desarrollo / caso práctico',z:'Completar',d:'Definición',f:'Afirmación falsa',v:'Verdadero o falso',l:'Lista'};
 const qpanel=i=>{const t=S.temas[i];return t.qs.map((q,j)=>`<div class="eqi" data-j="${j}"><div class="eqk"><span>${QKIND[q.k]||'Pregunta'}${q.ai?' · IA':''}</span><button class="mini bad" data-a="qdel" data-j="${j}" aria-label="Eliminar pregunta">${ic('trash')}</button></div>`+
   (q.k==='l'?`<textarea class="eqq" data-j="${j}" data-f="q">${esc(q.q)}</textarea><textarea data-j="${j}" data-f="items" placeholder="Un elemento por línea">${esc((q.items||[]).join('\n'))}</textarea>`
+  :q.k==='o'?`<textarea class="eqq" data-j="${j}" data-f="q">${esc(q.q)}</textarea><textarea data-j="${j}" data-f="model" placeholder="Respuesta orientativa">${esc(q.model||'')}</textarea><textarea data-j="${j}" data-f="rubric" placeholder="Un indicador por línea">${esc((q.rubric||[]).join('\n'))}</textarea><small>La respuesta se corrige por indicadores, no por coincidencia literal.</small>`
   :q.k==='v'?`<div class="eqs">${esc(q.q)}</div><small>Respuesta correcta: ${esc(q.options[q.correct])}</small>`
   :`<textarea class="eqq" data-j="${j}" data-f="q">${esc(q.q)}</textarea>`+q.options.map((o,n)=>`<label class="eo"><input type="radio" name="c${i}_${j}" data-j="${j}" data-n="${n}" ${n===q.correct?'checked':''} aria-label="Es la correcta"><input type="text" data-j="${j}" data-n="${n}" data-f="opt" value="${esc(o)}"></label>`).join(''))+'</div>').join('')+`<button class="mini" data-a="qadd">${ic('plus')} Agregar pregunta</button>`};
 const erow=(i,o)=>{const t=S.temas[i],n=S.temas.length;return `<div class="er" data-i="${i}"><div class="erh"><span class="n">${i+1}</span><input class="et" data-f="title" type="text" value="${esc(t.title)}" aria-label="Título del tema"></div>
@@ -1084,6 +1161,8 @@ function editUI(open){
     else if(f==='unit'){t.unit=e.target.value.trim()}
     else if(f==='q'){t.qs[j].q=e.target.value}
     else if(f==='items'){const it=e.target.value.split('\n').map(x=>x.trim()).filter(Boolean);t.qs[j].items=it;t.qs[j].n=it.length;t.qs[j].exp='Según tu material: '+it.join(' · ')}
+    else if(f==='model'){t.qs[j].model=e.target.value}
+    else if(f==='rubric'){t.qs[j].rubric=e.target.value.split('\n').map(x=>x.trim()).filter(Boolean)}
     else if(f==='opt'){t.qs[j].options[+e.target.dataset.n]=e.target.value}
     else if(e.target.type==='radio'){t.qs[j].correct=+e.target.dataset.n}
     save()});
@@ -1096,7 +1175,7 @@ function editUI(open){
     if(a==='qdel'){t.qs.splice(+b.dataset.j,1);save();r.querySelector('.eqp').innerHTML=qpanel(i);r.querySelector('[data-a=qs]').textContent='Preguntas ('+t.qs.length+')';return}
     if(a==='qadd'){t.qs.push({k:'a',q:'',options:['','','',''],correct:0,exp:'Pregunta agregada a mano.',v:t.sq||askQ(t.title)});save();r.querySelector('.eqp').innerHTML=qpanel(i);r.querySelector('[data-a=qs]').textContent='Preguntas ('+t.qs.length+')'}});
   $('en').onchange=()=>{S.name=$('en').value.trim()||S.name;save()};
-  const clean=()=>{S.temas.forEach(t=>{t.qs=t.qs.filter(q=>{if(!String(q.q||'').trim())return false;if(q.k==='l')return(q.items||[]).length>=3;if(q.k==='v')return true;const ok=q.options.map((o,n)=>({o:String(o).trim(),c:n===q.correct})).filter(x=>x.o);if(ok.length<2)return false;q.correct=Math.max(0,ok.findIndex(x=>x.c));q.options=ok.map(x=>x.o);return true})})};
+  const clean=()=>{S.temas.forEach(t=>{t.qs=t.qs.filter(q=>{if(!String(q.q||'').trim())return false;if(q.k==='l')return(q.items||[]).length>=3;if(q.k==='o')return String(q.model||'').trim().length>=30&&(q.rubric||[]).length>=3;if(q.k==='v')return true;const ok=q.options.map((o,n)=>({o:String(o).trim(),c:n===q.correct})).filter(x=>x.o);if(ok.length<2)return false;q.correct=Math.max(0,ok.findIndex(x=>x.c));q.options=ok.map(x=>x.o);return true})})};
   $('ed').onclick=()=>{clean();S.name=$('en').value.trim()||S.name;S._cv=(S._cv||0)+1;save();OG=null;map()};
   const runAI=async o=>{clean();const r=await aiFlow(false,o);if(!r.ok){editUI();$('em').innerHTML='<p class="err">'+esc(r.error)+'</p>'}else{editUI();$('em').innerHTML='<p class="ok">'+(r.stopped?'Se canceló: lo hecho hasta ahora quedó guardado.':'Listo. Revisá el resultado.')+'</p>'}};
   if($('eq'))$('eq').onclick=()=>{S.temas.forEach(t=>t.ai=0);runAI({structure:false})};
