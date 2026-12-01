@@ -29,6 +29,11 @@ h1{font-size:2.1rem;line-height:1.12;margin-bottom:8px}h2{font-size:1.4rem;margi
 @keyframes bob{50%{transform:translateY(-8px)}}
 .hd{display:flex;gap:18px;align-items:center}.ring{position:relative;width:92px;height:92px;flex:0 0 92px}.ring svg{transform:rotate(-90deg)}.ring b{position:absolute;inset:0;display:grid;place-items:center;font-size:1.15rem}
 .bar{height:8px;border-radius:9px;background:var(--line);overflow:hidden;margin:10px 0}.bar i{display:block;height:100%;background:linear-gradient(120deg,var(--ac),var(--ac2));transition:width .5s cubic-bezier(.2,.9,.3,1)}
+.bar.indeterminate{position:relative}
+.bar.indeterminate i{display:none}
+.bar.indeterminate::after{content:"";position:absolute;top:0;bottom:0;left:-38%;width:38%;border-radius:inherit;background:linear-gradient(120deg,var(--ac),var(--ac2));animation:bar-sweep 1.35s ease-in-out infinite}
+@keyframes bar-sweep{0%{left:-38%}100%{left:100%}}
+
 .lv{display:flex;gap:14px;align-items:center;padding:15px;border:1px solid var(--line);border-radius:18px;margin-top:10px;cursor:pointer;background:var(--card);transition:.2s;animation:up .4s both}
 .lv:hover:not(.lock){transform:translateX(5px);border-color:var(--ac)}.lv.lock{opacity:.5;cursor:not-allowed}.lv.cur{border-color:var(--ac);box-shadow:0 0 0 3px rgba(91,75,255,.18)}
 .bd{width:46px;height:46px;flex:0 0 46px;border-radius:14px;display:grid;place-items:center;font-weight:800;color:#fff;background:linear-gradient(120deg,var(--ac),var(--ac2))}.lv.lock .bd{background:var(--line);color:var(--mut)}.lv.ok .bd{background:var(--ok)}
@@ -1093,12 +1098,12 @@ async function aiQuestions(onP,cx){
 
 async function aiFlow(auto,o){
   o=o||{};const cx={stop:false};
-  app.innerHTML=`<div class="card center"><div class="spin"></div><h2 id="apt">Preparando…</h2><div class="bar"><i id="apb" style="width:0"></i></div><p id="apm">Esto puede tardar unos minutos. Podés cancelar y seguir con las preguntas básicas.</p><button class="btn g" id="apc">Cancelar</button></div>`;
+  app.innerHTML=`<div class="card center"><div class="spin"></div><h2 id="apt">Preparando…</h2><div class="bar indeterminate" id="apbar"><i id="apb" style="width:0"></i></div><p id="apm">Esto puede tardar unos minutos. Podés cancelar y seguir con las preguntas básicas.</p><button class="btn g" id="apc">Cancelar</button></div>`;
   $('apc').onclick=()=>{cx.stop=true;if($('apm'))$('apm').textContent='Cancelando…'};
   const say2=t=>{if($('apt'))$('apt').textContent=t};
   try{
     if(o.structure!==false){say2('Ordenando temas y unidades…');await aiStructure()}
-    if(o.questions!==false&&!cx.stop){say2('Redactando preguntas…');await aiQuestions((d,n)=>{if($('apb'))$('apb').style.width=Math.round(d/n*100)+'%';if($('apm'))$('apm').textContent=d+' de '+n+' temas listos. Podés cancelar y retomar cuando quieras.'},cx)}
+    if(o.questions!==false&&!cx.stop){say2('Redactando preguntas…');await aiQuestions((d,n)=>{if($('apbar'))$('apbar').classList.remove('indeterminate');if($('apb'))$('apb').style.width=Math.round(d/n*100)+'%';if($('apm'))$('apm').textContent=d+' de '+n+' temas listos. Podés cancelar y retomar cuando quieras.'},cx)}
     S._cv=(S._cv||0)+1;save();return{ok:true,stopped:cx.stop}}
   catch(e){save();return{ok:false,error:e.message}}}
 const CHAT={},CHATOPEN={};
