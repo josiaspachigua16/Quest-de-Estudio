@@ -1,6 +1,6 @@
 {
   // Quest de Estudio: app + servidor de clases + IA, todo en un solo despliegue de Cloudflare.
-  "name": "quest-estudio",
+  "name": "quest-de-estudio",
   "main": "worker/index.js",
   "compatibility_date": "2025-09-01",
   "assets": {
