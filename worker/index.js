@@ -230,6 +230,11 @@ export class QuestDO {
             ) = 1
         `);
       }
+
+      // Preserve the actual schema of databases created by older Quest versions.
+      // These legacy fields are still NOT NULL even though modern ownership uses user IDs.
+      this.classColumns = new Set(this.sql.exec('pragma table_info(classes)').toArray().map(column => column.name));
+      this.memberColumns = new Set(this.sql.exec('pragma table_info(members)').toArray().map(column => column.name));
     });
   }
   rows(q, ...a) { return this.sql.exec(q, ...a).toArray(); }
@@ -313,14 +318,39 @@ export class QuestDO {
   // ----- clases -----
   put(code, s) { this.sql.exec('delete from parts where code=?', code); const n = Math.max(1, Math.ceil(s.length / CH)); for (let k = 0; k < n; k++) this.sql.exec('insert into parts(code,i,d) values(?,?,?)', code, k, s.slice(k * CH, (k + 1) * CH)); }
   cls(code) { const r = this.rows('select * from classes where code=?', code); if (!r.length) throw new Error('Clase no encontrada'); return r[0]; }
+  async addMember(code, uid, name) {
+    const fields = ['class_code', 'uid', 'name', 'updated_at'];
+    const values = [code, uid, name, Date.now()];
+    if (this.memberColumns.has('secret_hash')) {
+      // Old installations required a secret_hash. Current membership is authenticated
+      // by the account session, so retain an opaque value only for schema compatibility.
+      fields.push('secret_hash');
+      values.push(await sh(rb(32)));
+    }
+    this.sql.exec(
+      'insert into members(' + fields.join(',') + ') values(' + fields.map(() => '?').join(',') + ')',
+      ...values
+    );
+  }
   owner(code, c) { const k = this.cls(code); if (k.owner_uid !== c.user.id) throw new Error('Solo quien creó la clase puede hacer esto.'); return k; }
   async q_create_class(a, c) {
     const code = up(a.code); this.hit('mk:' + c.user.id, 20, 3600000);
     if (code.length < 4 || !String(a.name || '').trim() || typeof a.course !== 'string') throw new Error('Datos inválidos');
     if (this.rows('select 1 from classes where code=?', code).length) throw new Error('Código en uso');
-    this.sql.exec('insert into classes(code,name,owner_uid,rev,created_at) values(?,?,?,1,?)', code, String(a.name).trim().slice(0, 80), c.user.id, Date.now());
+    const classFields = ['code', 'name', 'owner_uid', 'rev', 'created_at'];
+    const classValues = [code, String(a.name).trim().slice(0, 80), c.user.id, 1, Date.now()];
+    if (this.classColumns.has('owner_hash')) {
+      // The historical owner_hash is no longer used for authorization (owner_uid is).
+      // Supply a random opaque digest because old databases keep the column NOT NULL.
+      classFields.push('owner_hash');
+      classValues.push(await sh(rb(32)));
+    }
+    this.sql.exec(
+      'insert into classes(' + classFields.join(',') + ') values(' + classFields.map(() => '?').join(',') + ')',
+      ...classValues
+    );
     this.put(code, a.course);
-    this.sql.exec('insert into members(class_code,uid,name,updated_at) values(?,?,?,?)', code, c.user.id, c.user.name, Date.now());
+    await this.addMember(code, c.user.id, c.user.name);
     return { code };
   }
   async q_get_class(a, c) {
@@ -331,7 +361,7 @@ export class QuestDO {
     const code = up(a.code); this.cls(code);
     if (this.rows('select 1 from members where class_code=? and uid=?', code, c.user.id).length) return { ok: true };
     if (this.rows('select count(*) as n from members where class_code=?', code)[0].n >= 300) throw new Error('La clase está llena');
-    this.sql.exec('insert into members(class_code,uid,name,updated_at) values(?,?,?,?)', code, c.user.id, c.user.name, Date.now());
+    await this.addMember(code, c.user.id, c.user.name);
     return { ok: true };
   }
   async q_push(a, c) {
