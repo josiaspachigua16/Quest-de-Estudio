@@ -560,11 +560,11 @@ function showMaterialProgress(title,detail){
   app.innerHTML=`<div class="card center material-card">
     <div class="material-orbit" aria-hidden="true"><span>✦</span></div>
     <p class="material-kicker">QUEST · PREPARANDO TU CLASE</p>
-    <h2 id="mtp-title">\${esc(title)}</h2>
+    <h2 id="mtp-title">${esc(title)}</h2>
     <div class="material-progress-track indeterminate" id="mtp-track" role="progressbar" aria-label="Procesamiento del material" aria-valuemin="0" aria-valuemax="100">
       <i class="material-progress-fill" id="mtp-fill"></i>
     </div>
-    <div class="material-progress-meta"><span id="mtp-detail">\${esc(detail||'Preparando la lectura…')}</span><b id="mtp-value">Leyendo…</b></div>
+    <div class="material-progress-meta"><span id="mtp-detail">${esc(detail||'Preparando la lectura…')}</span><b id="mtp-value">Leyendo…</b></div>
     <p class="material-progress-note">Estamos organizando tu material con cuidado. Podés quedarte tranquilo: no hace falta hacer nada mientras trabajamos. ✨</p>
   </div>`;
 }
