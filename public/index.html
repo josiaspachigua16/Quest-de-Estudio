@@ -1386,7 +1386,7 @@ function validAi(arr,t){
       const statements=ty==='vf'?(q.a||[]).map(S0):[];
       if(ty==='vf'&&(statements.length<3||statements.length>4||statements.some(x=>x.length<12)||!Array.isArray(q.v)||q.v.length!==statements.length||!q.v.some(x=>x===true||x==='true')||!q.v.some(x=>x===false||x==='false')))continue;
       const scopedText=question+' '+statements.join(' ');
-      if(ty!=='vf'&&!/¿/.test(question))continue;
+      if(ty!=='vf'&&!(/¿/.test(question)||new RegExp('^(?:Diferencie|Cite|Indique|Identifique|Explique|Mencione|Enumere|Describa|Desarrolle|Determine|Señale|Establezca)\\b','i').test(question)))continue;
       if(!qInScope(scopedText))continue;
       const mode=ty==='vf'?'vf':ty==='caso'?'case':ty==='desarrollo'?'development':'short';
       out.push({k:'o',mode,q:question,statements,rubric,model,exp:ex,ev,ai:1,scope:title});
