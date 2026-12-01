@@ -649,7 +649,7 @@ function falsify(x,sc,pl){
   return d?x.replace(new RegExp('(?<![\\p{L}])'+a+'(?![\\p{L}])','u'),d):null}
 function defQ(d,rev,defs,secs){
   const key=rev?'term':'def',f=x=>rev?x.term:cut(x.def,150),pri=x=>x.ti===d.ti?0:(secs[x.ti].unit===secs[d.ti].unit?1:2);
-  const others=defs.filter(x=>x.term.toLowerCase()!==d.term.toLowerCase());if(others.length<3)return null;
+  const others=defs.filter(x=>x.ti===d.ti&&x.term.toLowerCase()!==d.term.toLowerCase());if(others.length<3)return null;
   const ds=shuf(others.slice()).sort((a,b)=>pri(a)-pri(b)||Math.abs(a[key].length-d[key].length)-Math.abs(b[key].length-d[key].length)).slice(0,5);
   const opts=[f(d),...shuf(ds).slice(0,3).map(f)];if(new Set(opts).size<4)return null;
   const subj=d.term.replace(/^(El|La|Los|Las|Un|Una)\b/,m=>m.toLowerCase());
@@ -689,7 +689,11 @@ function findLists(text,ss){
     const items=m[2].split(/;\s*|,\s+|\s+y\s+|\s+e\s+/).map(z=>z.replace(/^[a-h]\)\s*/,'').replace(/[.;,]+$/,'').trim()).filter(Boolean);
     if(items.length>=3&&items.length<=8&&items.every(z=>z.length>=3&&z.length<=70&&z.split(' ').length<=8))out.push({intro:cut(m[1]+':',200),items})}
   return out}
-const listQ=l=>({k:'l',q:'Completá la lista según tu material ('+l.items.length+' elementos): «'+l.intro+'»',items:l.items,n:l.items.length,exp:'Según tu material: '+l.items.join(' · ')});
+const listQ=l=>{
+  const intro=String(l.intro||'').replace(/[:.]+$/,'').replace(/\b(son|comprenden|incluyen|se clasifican en|consisten en)\s*$/i,'').trim();
+  const q=/^(los|las|el|la)\b/i.test(intro)?'¿Cuáles son '+intro.charAt(0).toLowerCase()+intro.slice(1)+'?':'¿Qué elementos enumera el material respecto de '+intro.charAt(0).toLowerCase()+intro.slice(1)+'?';
+  return{k:'l',q,items:l.items,n:l.items.length,exp:'Según tu material: '+l.items.join(' · '),autoFallback:1}
+};
 function vfQ(ok,sc,pl){
   if(ok.length<5)return null;
   const a=shuf(ok.slice()).slice(0,4),idx=shuf([0,1,2,3]).slice(0,1+Math.floor(Math.random()*3));let bad=false;
@@ -698,18 +702,41 @@ function vfQ(ok,sc,pl){
   const L='ABCD',model=st.map((z,i)=>L[i]+') '+(z.v?'Verdadera.':'Falsa. Corrección según el material: «'+z.o+'»')).join('\n');
   const ev=st.map(z=>z.o).slice(0,2).join(' ');
   return{k:'o',mode:'vf',q:'Indicá si cada afirmación es VERDADERA o FALSA. Fundamentá todas las falsas y escribí su formulación correcta según el material.',statements:st.map((z,i)=>L[i]+') '+z.t),rubric:['Clasifica correctamente las cuatro afirmaciones como verdaderas o falsas.','Justifica todas las afirmaciones falsas con el contenido del material.','Corrige las afirmaciones falsas sin alterar el significado de la fuente.'],model,ev,exp:'La corrección debe seguir literalmente el sentido del material.'}}
-function analysisQ(s){
-  const sentences=(s.ss||sents(s.text)).filter(x=>x.length>=55&&x.length<=320);if(sentences.length<2)return null;
-  const model=sentences.slice(0,3).join(' '),ev=sentences.slice(0,2).join(' ');
-  const title=cut(String(s.title||'el tema').replace(/^[0-9.]+\\s*/,'').replace(/[:.]+$/,''),95);
-  return{k:'o',mode:'development',q:'Desarrolle '+title+'. Explique sus elementos principales y la función que cumplen según el material.',rubric:['Identifica la idea central y define correctamente el tema.','Desarrolla los elementos principales que aparecen en la fuente.','Explica la función o relación entre esos elementos sin agregar información ajena al material.'],model,ev,exp:'La respuesta debe desarrollar el tema y sus elementos conforme al material.'}}
+function examSubject(s,ctx){
+  let title=String(s.title||'').replace(/^\s*(?:\d+(?:\.\d+)*[.)]?|[IVXLCDM]+[.)])\s*/i,'').replace(/[:.]+$/,'').trim();
+  if(!title||isGen(cleanT(title)))title=ctx||subjOf(s.text)||title;
+  title=String(title||'').replace(/^\s*(?:concepto|definición|definicion|noción|nocion)\s+(?:de|del)\s+/i,'').trim();
+  return cap(cleanT(title));
+}
+function examArticle(subject){
+  const value=String(subject||'').trim();
+  if(/^(el|la|los|las|un|una)\s/i.test(value))return value;
+  const first=cleanT(value).split(' ')[0]||'';
+  const plural=/s$/.test(first)&&first.length>3;
+  const feminine=/^(fuentes|características|caracteristicas|nociones|etapas|fases|causas|consecuencias|funciones|facultades|sanciones|formas|clases|categorías|categorias|obligaciones|garantías|garantias)$/.test(first)||/(a|ción|sión|dad|tad|tud|umbre|encia|ancia|eza)$/.test(first);
+  return (plural?(feminine?'las ':'los '):(feminine?'la ':'el '))+value;
+}
+function analysisQ(s,ctx){
+  const sentences=(s.ss||sents(s.text)).filter(x=>x.length>=30&&x.length<=380);
+  if(!sentences.length)return null;
+  const subject=examSubject(s,ctx);
+  if(!subject)return null;
+  const normalized=cleanT(subject);
+  const listTopic=/^(elementos|características|caracteristicas|requisitos|tipos|clases|etapas|fases|causas|efectos|funciones|facultades|sanciones|formas|principios|clasificación|clasificacion)\b/.test(normalized);
+  const subjectWithArticle=examArticle(subject);
+  const question=listTopic?'¿Cuáles son '+subjectWithArticle+'?':'¿Qué se entiende por '+subjectWithArticle+' según el material?';
+  const model=sentences.slice(0,3).join(' ');
+  const words=sentences[0].trim().split(/\s+/);
+  const ev=words.slice(0,Math.min(20,words.length)).join(' ');
+  return{k:'o',mode:'short',q:question,rubric:['Define o identifica correctamente el concepto concreto que pregunta el ítem.','Incluye la información que el propio ítem desarrolla, sin incorporar contenidos de otros ítems.'],model,ev,exp:'La respuesta debe limitarse al contenido de este ítem.',autoFallback:1};
+}
 function buildTemas(secs,name){
   secs.forEach(s=>{s.title=s.title||name;s.text=s.dev.join(' ')});
   const N=secs.length,df={},tt=[],tf={};
   secs.forEach((s,ti)=>{const m={};(s.text.match(WRD)||[]).forEach(w=>{w=w.toLowerCase();if(STOP.has(w))return;m[w]=(m[w]||0)+1;tf[w]=(tf[w]||0)+1});tt[ti]=m;Object.keys(m).forEach(w=>df[w]=(df[w]||0)+1)});
   let pool=Object.keys(tf).filter(w=>tf[w]>=2);if(pool.length<12)pool=Object.keys(tf);
   const uix={};secs.forEach((s,i)=>{(uix[s.unit]=uix[s.unit]||[]).push(i)});
-  const pools=ti=>[Object.keys(tt[ti]),[...new Set((uix[secs[ti].unit]||[]).flatMap(j=>Object.keys(tt[j])))],pool];
+  const pools=ti=>[Object.keys(tt[ti])];
   const defs=[];
   secs.forEach((s,ti)=>{s.ss=sents(s.text);s.ss.forEach(x=>{const m=DEF.exec(x);if(m&&!BAD.test(m[1])&&m[1].split(' ').length<=6&&!VB.test(' '+m[1]+' '))defs.push({ti,term:m[1].trim(),def:m[2].replace(/[.;]$/,'').trim(),src:x})})});
   const clean=t=>cap(cleanT(t));
@@ -720,7 +747,7 @@ function buildTemas(secs,name){
     if(s.ex.length)P.push({k:'e',paras:s.ex});
     const pl=pools(ti),sc=w=>(tt[ti][w.toLowerCase()]||0)*(1+Math.log(N/(df[w.toLowerCase()]||1)))+w.length/10,L=s.text.length,n=Math.max(5,Math.min(10,Math.round(L/420)+3)),qs=[];
     defs.filter(d=>d.ti===ti).slice(0,2).forEach((d,k)=>{const q=defQ(d,k%2,defs,secs);if(q)qs.push(q)});
-    const c=analysisQ(s);if(c)qs.push(c);
+    const c=analysisQ(s,ctxFor(secs,ti));if(c)qs.push(c);
     findLists(s.text,s.ss).slice(0,2).forEach(l=>qs.push(listQ(l)));
     const ok=s.ss.filter(x=>x.length>=60&&x.length<=190);
     const vf=L>600?vfQ(ok,sc,pl):null;if(vf)qs.push(vf);
@@ -910,22 +937,30 @@ function question(E){
   app.querySelectorAll('.opt').forEach(b=>b.onclick=()=>choose(+b.dataset.n));
   onkey=e=>{if(!done&&/^[1-9]$/.test(e.key)&&+e.key<=q.options.length)choose(+e.key-1);else if(done&&(e.key==='Enter'||e.key===' ')){e.preventDefault();next()}}}
 const OPEN_EVAL_PROMPT=`Sos un corrector universitario riguroso, claro y justo. Evaluás la respuesta del estudiante usando solamente el enunciado, los indicadores/rúbrica, la respuesta orientativa y el material de referencia recibido. No exijas coincidencia literal: aceptá paráfrasis correctas y vocabulario equivalente. Evaluá comprensión, aplicación, análisis, fundamentación, precisión y secuencia lógica según los indicadores. No premies respuestas vagas ni afirmaciones que contradigan el material. No penalices errores menores de ortografía si el sentido es claro.
-Cuando la materia sea Derecho, aplicá exclusivamente el ordenamiento jurídico de la República del Paraguay. No uses normas, plazos ni instituciones de otros países. No inventes leyes, artículos, sentencias ni vigencia normativa. Si la respuesta agrega una cita legal no respaldada por el material, señalá que no puede verificarse y no la consideres fundamento válido.
+La fuente principal y el límite de la corrección es el texto del ítem que se entrega en el campo de material. Evaluá únicamente lo que pide la pregunta y lo que ese ítem desarrolla; no exijas contenidos de otros ítems aunque sean de la misma unidad. En respuesta breve, puntuá solo la precisión de la respuesta concreta solicitada. En desarrollo, limitá los indicadores a los puntos expresamente incluidos en la consigna.\nCuando la materia sea Derecho, aplicá exclusivamente el ordenamiento jurídico de la República del Paraguay. No uses normas, plazos ni instituciones de otros países. No inventes leyes, artículos, sentencias ni vigencia normativa. Si la respuesta agrega una cita legal no respaldada por el material, señalá que no puede verificarse y no la consideres fundamento válido.
 En V/F fundamentado, revisá cada afirmación por separado: la respuesta debe indicar verdadero/falso y justificar todas las falsas, corrigiéndolas cuando corresponda. En casos prácticos, valorá identificación del problema, regla aplicable, análisis de los hechos, solución viable y fundamento disponible. Si la fuente no da una base legal necesaria, no la inventes.
 Devolvé únicamente JSON válido con esta forma exacta: {"score":0,"feedback":"devolución breve y clara","strengths":["acierto concreto"],"improvements":["qué falta o cómo corregirlo"]}. score es un entero de 0 a 100. Incluí de 1 a 3 elementos en strengths e improvements; si no hay mejoras pendientes, usá una lista vacía. No agregues Markdown ni texto fuera del JSON.`;
 function questionOpen(E){
   const q=E.list[E.n],T=E.list.length,mode=q.mode||'development';
-  const legacyPrompt=/^Explicá con tus propias palabras el tema\s+«.+?»\.\s+Después analizá cómo se relacionan las ideas principales del material y qué función, efecto o consecuencia permiten comprender\. No te limites a copiar una definición\.$/i;
+  const legacyPrompt=/^(?:Explicá con tus propias palabras el tema|Desarrolle\s+.+Explique sus elementos principales y la función que cumplen según el material)/i;
   if(legacyPrompt.test(q.q||'')){
-    const legacyTitle=String(q.ti!=null&&S.temas[q.ti]?S.temas[q.ti].title:'el tema').replace(/^[0-9.]+\s*/,'').trim();
-    q.q='Desarrolle el tema «'+legacyTitle+'» e indique sus principales elementos y la función que cumplen conforme al material.';
-    save();
+    const topic=q.ti!=null?S.temas[q.ti]:null;
+    if(topic){
+      const text=textOf(topic),sections=S.temas.map(t=>({title:t.title,unit:t.unit||'',text:textOf(t)}));
+      const migrated=analysisQ({title:topic.title,text,ss:sents(text)},ctxFor(sections,q.ti));
+      if(migrated){
+        const previous=q.q,original=topic.qs.find(x=>x.q===previous);
+        if(original)Object.assign(original,migrated,{ti:q.ti});
+        Object.assign(q,migrated,{ti:q.ti});
+        save();
+      }
+    }
   }
-  const typeLabel=mode==='vf'?'VERDADERO O FALSO':mode==='case'?'CASO PRÁCTICO':'DESARROLLO';
-  const hint=mode==='vf'?'Indique V o F. Justifique y corrija todas las afirmaciones falsas.':mode==='case'?'Analice los hechos y fundamente una solución conforme al material.':'Responda en forma clara y ordenada, utilizando los conceptos de la materia.';
+  const typeLabel=mode==='vf'?'VERDADERO O FALSO':mode==='case'?'CASO PRÁCTICO':mode==='short'?'RESPUESTA BREVE':'DESARROLLO';
+  const hint=mode==='vf'?'Indique V o F. Justifique y corrija las falsas.':mode==='case'?'Resuelva el caso aplicando únicamente el contenido de este ítem.':mode==='short'?'Conteste de forma breve y precisa, conforme al contenido del ítem.':'Responda la pregunta y desarrolle solamente los puntos solicitados.';
   const statements=q.statements&&q.statements.length?'<section class="exam-statements"><div class="exam-section-title">AFIRMACIONES</div><ol>'+q.statements.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ol></section>':'';
   const progress=Math.round((E.n+1)/T*100);
-  app.innerHTML='<div class="card exam-card"><div class="exam-head"><span>EXAMEN · '+esc(exLabel(E).replace(/^EXAMEN\\s*[·-]?\\s*/i,''))+'</span><b>Pregunta '+(E.n+1)+' de '+T+'</b></div>'+
+  app.innerHTML='<div class="card exam-card"><div class="exam-head"><span>'+esc(exLabel(E))</span><b>Pregunta '+(E.n+1)+' de '+T+'</b></div>'+
   '<div class="exam-progress"><i style="width:'+progress+'%"></i></div>'+
   (q.ti!=null?'<div class="exam-topic">'+esc(S.temas[q.ti].title)+'</div>':'')+
   '<div class="exam-type">'+typeLabel+'</div>'+
@@ -1309,41 +1344,56 @@ async function aiStream(messages,o){
 const parseJ=t=>{t=String(t).trim().replace(/^```(?:json)?/i,'').replace(/```$/,'').trim();try{return JSON.parse(t)}catch(e){const a=t.search(/[\[{]/),b=Math.max(t.lastIndexOf('}'),t.lastIndexOf(']'));if(a>=0&&b>a)return JSON.parse(t.slice(a,b+1));throw e}};
 const aiJson=async(p,o)=>{const t=await aiText(p,o);try{return parseJ(t)}catch(e){throw new Error('La IA devolvió una respuesta que no pude leer. Probá de nuevo.')}};
 const textOf=t=>t.pages.map(p=>p.paras.join(' ')).join(' ');
-const Q_PROMPT=`Sos un docente universitario que redacta instrumentos de evaluación para la carrera de Derecho. Tomá como referencia el estilo formal, las modalidades y el nivel de razonamiento de los exámenes universitarios reales proporcionados. Usá exclusivamente el contenido del tema y los documentos de referencia. Si la materia es Derecho, aplicá únicamente el ordenamiento jurídico de la República del Paraguay. No inventes normas, artículos, plazos, jurisprudencia ni vigencia normativa.
-El examen debe medir comprensión, aplicación, análisis e interpretación, no repetición mecánica. Redactá las consignas como en un examen de facultad: breves, directas, formales y naturales. No converses con el estudiante ni uses expresiones de tutoría como «explicá con tus propias palabras», «no te limites a copiar», «vamos a analizar» o instrucciones largas sobre cómo estudiar. El texto del campo q es exactamente lo que verá el estudiante: no incluyas rúbricas, explicaciones del sistema ni comentarios dirigidos al modelo.
-Generá hasta 5 reactivos por tema, siempre que el material alcance: 2 de selección múltiple aplicada, 1 de verdadero/falso fundamentado, 1 de desarrollo y 1 caso práctico. Si el contenido no permite un caso o una modalidad con rigor, omitila. Es preferible un examen más corto y correcto que completar la cantidad con preguntas repetidas o inventadas.
+const Q_PROMPT=\`Sos docente universitario y redactás preguntas para exámenes escritos de la Facultad de Ciencias Sociales y Políticas de la UNCA. Imitá el estilo de los exámenes reales: preguntas directas, breves, precisas y académicas, como «¿Cuáles son...?», «¿En qué consiste...?», «Diferencie...», «Cite...» e interrogantes sobre casos concretos cuando el contenido lo permita.
+REGLA PRIORITARIA DE ALCANCE: cada objeto recibido representa UN ÍTEM INDEPENDIENTE del programa. Para responder al id de un objeto, usá EXCLUSIVAMENTE su propio título y su propio campo "texto". No uses contenido de otros objetos, otros ítems, otras unidades ni conocimientos externos para ampliar la pregunta. No mezcles conceptos aunque estén relacionados dentro de la misma materia. El ítem es un límite cerrado.
+Antes de redactar cada reactivo, comprobá que la pregunta y su respuesta correcta puedan resolverse únicamente con el texto de ese mismo ítem. Si no es posible, omití ese reactivo. No completes la cantidad con preguntas genéricas, preguntas sobre el título completo, preguntas que evalúen otro ítem ni escenarios que necesiten reglas no incluidas en ese texto.
+El campo "q" es exactamente el enunciado visible para el estudiante. Debe ser una pregunta concreta o una consigna de examen breve y específica. No escribas instrucciones de tutoría ni frases como «explicá con tus propias palabras», «no te limites a copiar», «desarrollá el tema» o «analizá las ideas principales» cuando no se indique qué contenido puntual debe responderse.
+MODALIDADES (elegí solo las que el ítem permita):
+1. Selección simple: {"t":"mc","q":"pregunta directa sobre un concepto del ítem","o":["respuesta correcta","distractor plausible","distractor plausible","distractor plausible"],"e":"fundamento breve","ev":"cita literal de 3 a 25 palabras del texto de ESTE ítem"}. Cuatro opciones homogéneas, una sola correcta. Los distractores deben ser del alcance conceptual de este ítem; no introduzcas conceptos de otros ítems. La base debe plantear un único problema.
+2. Verdadero o falso: {"t":"vf","q":"Indique si las afirmaciones siguientes son verdaderas o falsas. Justifique y corrija las falsas.","a":["afirmación breve","afirmación breve","afirmación breve","afirmación breve"],"v":[true,false,true,false],"rubrica":["indicador 1","indicador 2"],"respuesta_esperada":"clasificación y corrección basada únicamente en este ítem","ev":"cita literal de 3 a 25 palabras del texto de ESTE ítem"}. Afirmaciones claras, verificables y equilibradas. Evitá negaciones, absolutos, ambigüedades y trampas. No alteres el sentido de la fuente.
+3. Respuesta breve: {"t":"breve","q":"pregunta directa y delimitada que pueda responderse con precisión en pocas líneas","rubrica":["indicador 1","indicador 2"],"respuesta_esperada":"respuesta breve, completa y fiel al ítem","ev":"cita literal de 3 a 25 palabras del texto de ESTE ítem"}. Modelos: «¿Qué se entiende por...?», «¿Cuáles son...?», «¿Qué función cumple...?», «¿En qué consiste...?». No preguntes por algo que el texto no desarrolla.
+4. Desarrollo restringido: {"t":"desarrollo","q":"pregunta específica sobre uno o más elementos que estén expresamente dentro de este ítem","rubrica":["indicador observable 1","indicador observable 2","indicador observable 3"],"respuesta_esperada":"respuesta orientativa limitada al ítem","ev":"cita literal de 3 a 25 palabras del texto de ESTE ítem"}. No uses el título como una orden genérica. Indicá exactamente qué definición, elementos, características, requisitos, etapas, función o diferencia debe desarrollar.
+5. Caso práctico: {"t":"caso","q":"Caso práctico: hechos concretos suficientes y una pregunta precisa sobre la regla o concepto explicado en ESTE ítem.","rubrica":["identifica el problema del ítem","aplica la regla contenida en el ítem","fundamenta la respuesta con el texto"],"respuesta_esperada":"solución que no requiera ningún contenido ajeno al ítem","ev":"cita literal de 3 a 25 palabras del texto de ESTE ítem"}. Inventá únicamente los hechos del supuesto, no la regla. Si el ítem no contiene una regla aplicable o no permite un caso fiel, NO generes caso práctico.
+REGLAS DE CALIDAD:
+- Cada reactivo evalúa un solo contenido o habilidad del ítem, sin solaparse con los demás reactivos.
+- Cada pregunta debe mencionar el concepto concreto al que se refiere; no uses «el tema», «las ideas principales» o el título completo como sustituto de una pregunta.
+- Si el título es general o dice «Noción», «Concepto» o «Características», precisá el objeto usando únicamente el texto de ese mismo ítem.
+- No confundas el contenido de un encabezado con el de sus subítems. No agregues elementos, artículos, plazos, clases ni consecuencias que no estén expresamente en el ítem.
+- En Derecho, trabajá con el ordenamiento de la República del Paraguay cuando el propio ítem trate legislación paraguaya. No inventes vigencia, normas ni artículos.
+- Toda respuesta correcta y toda cita deben poder verificarse en el texto de ese ítem. El texto de otros objetos no sirve como respaldo.
+- Generá de 1 a 4 reactivos pertinentes por ítem. Si el contenido no permite más, devolvé menos. La calidad y la pertinencia tienen prioridad sobre la cantidad.
 Respondé SOLO JSON estricto, sin Markdown, con esta forma: {"temas":[{"id":0,"preguntas":[...]}]}.
-1) Selección múltiple: {"t":"mc","q":"pregunta formal y concreta; cuando corresponda, planteá una situación breve","o":["respuesta correcta","distractor plausible","distractor plausible","distractor plausible"],"e":"fundamento breve de la respuesta correcta","ev":"cita literal de 3 a 25 palabras que respalde la respuesta"}. La primera opción siempre es correcta; las cuatro alternativas deben ser homogéneas y solo una defendible.
-2) Verdadero/falso fundamentado: {"t":"vf","q":"Indique si las siguientes afirmaciones son verdaderas o falsas. Justifique las falsas y corríjalas.","a":["afirmación A","afirmación B","afirmación C","afirmación D"],"v":[true,false,true,false],"rubrica":["criterio interno 1","criterio interno 2","criterio interno 3"],"respuesta_esperada":"clasificación y corrección de las falsas","ev":"cita literal de 3 a 25 palabras que respalde el ejercicio"}. Debe incluir afirmaciones verdaderas y falsas, sin trampas ni absolutos artificiosos.
-3) Desarrollo: {"t":"desarrollo","q":"consigna académica específica, por ejemplo: «Desarrolle las fuentes formales del Derecho Administrativo y explique su función en la actuación de la Administración Pública». Máximo dos oraciones.","rubrica":["criterio interno observable 1","criterio interno observable 2","criterio interno observable 3"],"respuesta_esperada":"respuesta orientativa completa, fiel al material","e":"fundamento breve","ev":"cita literal de 3 a 25 palabras"}. No uses preguntas genéricas que solo repitan el título del tema. Preguntá por elementos, relaciones, función, efectos o distinciones que estén expresamente desarrollados en la fuente.
-4) Caso práctico: {"t":"caso","q":"Caso práctico. Presentá hechos concretos y suficientes en 2 a 4 oraciones y cerrá con una pregunta precisa sobre el problema a resolver. Máximo 5 oraciones en total.","rubrica":["identifica el problema 1","aplica la regla o principio del material 2","fundamenta una solución 3"],"respuesta_esperada":"resolución orientativa por pasos, basada en la fuente","e":"fundamento breve","ev":"cita literal de 3 a 25 palabras que respalde la regla aplicada"}. No inventes la regla jurídica ni supongas hechos que no estén en el material.
-Reglas finales: cada reactivo evalúa un punto distinto; no repitas el mismo concepto; no incluyas respuestas en q; no escribas consignas en tono conversacional; no muestres rúbricas al estudiante. Toda cita ev debe existir literalmente en el texto del tema. Texto de los temas: `;
+La entrada será un arreglo de objetos independientes con los campos id, titulo y texto. Conservá cada id y devolvé un elemento por objeto. No uses ni cites el texto de un objeto para crear preguntas del id de otro. Entrada: \`;
 function validAi(arr,t){
-  const txt=NR(textOf(t)),out=[],S0=x=>typeof x==='string'?x.trim():'';
+  const raw=textOf(t),txt=NR(raw),title=NR(t.title||''),sourceWords=new Set([...TK(raw),...TK(t.title||'')]),out=[],S0=x=>typeof x==='string'?x.trim():'';
   const okEv=ev=>{if(typeof ev!=='string')return false;const q=NR(ev),words=q.split(' ').filter(Boolean);return words.length>=3&&words.length<=25&&txt.includes(q)};
+  const qInScope=q=>{const words=TK(q);return words.length>0&&words.some(w=>sourceWords.has(w))};
   for(const q of (Array.isArray(arr)?arr:[])){
-    if(!q||typeof q!=='object')continue;const ty=q.t||q.tipo,e=S0(q.e||q.exp),ev=S0(q.ev);if(!okEv(ev))continue;
-    const rubric=Array.isArray(q.rubrica)?q.rubrica.map(S0).filter(x=>x.length>=8&&x.length<=260):[];
+    if(!q||typeof q!=='object')continue;
+    const ty=String(q.t||q.tipo||'').toLowerCase(),question=S0(q.q),e=S0(q.e||q.exp),ev=S0(q.ev);
+    if(!question||question.length>280||!okEv(ev))continue;
+    const rubric=Array.isArray(q.rubrica)?q.rubrica.map(S0).filter(x=>x.length>=6&&x.length<=260):[];
     const model=S0(q.respuesta_esperada||q.model);
     const ex=(e?e+' ':'')+'Según tu material: «'+ev+'»';
     if(ty==='mc'){
-      const o=(q.o||[]).map(S0).filter(Boolean);if(o.length!==4||new Set(o.map(NR)).size!==4||!S0(q.q))continue;
-      out.push({k:'a',q:S0(q.q),options:o,correct:0,exp:ex,ai:1});
-    }else if(ty==='vf'||ty==='desarrollo'||ty==='caso'){
-      if(!S0(q.q)||rubric.length<3||rubric.length>6||model.length<30)continue;
-      const statements=ty==='vf'?(q.a||[]).map(S0):[];if(ty==='vf'&&(statements.length!==4||statements.some(x=>x.length<12)||!Array.isArray(q.v)||q.v.length!==4||!q.v.some(x=>x===true||x==='true')||!q.v.some(x=>x===false||x==='false')))continue;
-      const mode=ty==='vf'?'vf':ty==='caso'?'case':'development';
-      out.push({k:'o',mode,q:S0(q.q),statements,rubric,model,exp:ex,ev,ai:1});
+      if(!qInScope(question)||!/[?¿:]$/.test(question))continue;
+      const o=(q.o||[]).map(S0).filter(Boolean);
+      if(o.length!==4||new Set(o.map(NR)).size!==4)continue;
+      if(!o.some(x=>qInScope(x)))continue;
+      out.push({k:'a',q:question,options:o,correct:0,exp:ex,ai:1,ev,scope:title});
+    }else if(ty==='vf'||ty==='breve'||ty==='respuesta_breve'||ty==='desarrollo'||ty==='caso'){
+      if(rubric.length<2||rubric.length>5||model.length<18)continue;
+      const statements=ty==='vf'?(q.a||[]).map(S0):[];
+      if(ty==='vf'&&(statements.length<3||statements.length>4||statements.some(x=>x.length<12)||!Array.isArray(q.v)||q.v.length!==statements.length||!q.v.some(x=>x===true||x==='true')||!q.v.some(x=>x===false||x==='false')))continue;
+      const scopedText=question+' '+statements.join(' ');
+      if(ty!=='vf'&&!/¿/.test(question))continue;
+      if(!qInScope(scopedText))continue;
+      const mode=ty==='vf'?'vf':ty==='caso'?'case':ty==='desarrollo'?'development':'short';
+      out.push({k:'o',mode,q:question,statements,rubric,model,exp:ex,ev,ai:1,scope:title});
     }
   }
-  const v=t.sq||askQ(t.title);out.forEach(q=>{q.v=v});return out}
-function vfFrom(a,vv,ex){
-  const L='ABCD',tr=vv.map((x,i)=>x?L[i]:'').join(''),fmt=s=>s.length===4?'Todas son verdaderas':!s.length?'Ninguna es verdadera':s.length===1?'Solo '+s:s.slice(0,-1).split('').join(', ')+' y '+s.slice(-1),pats=new Set([tr]);
-  for(const f of shuf(['A','B','C','D'])){if(pats.size>=4)break;pats.add(L.split('').filter(c=>tr.includes(c)!==(c===f)).join(''))}
-  while(pats.size<4)pats.add(L.split('').filter(()=>Math.random()<.5).join(''));
-  const ops=[tr,...[...pats].filter(p=>p!==tr)].slice(0,4);
-  return{k:'v',q:'Analizá las afirmaciones y elegí cuáles son VERDADERAS:\n'+a.map((x,i)=>L[i]+') '+x).join('\n'),options:ops.map(fmt),correct:0,exp:'Verdaderas: '+(tr?tr.split('').join(', '):'ninguna')+'. '+ex,ai:1}}
-const secsOf=T=>T.map(t=>({title:t.title,unit:t.unit||'',dev:t.pages.filter(p=>p.k==='d').flatMap(p=>p.paras),ex:t.pages.filter(p=>p.k==='e').flatMap(p=>p.paras)}));
+  return out;
+}
 async function aiStructure(){
   const T=S.temas,items=[];let curU='';
   for(let a=0;a<T.length;a+=100){
@@ -1387,14 +1437,25 @@ async function aiQuestions(onP,cx){
   const work=async()=>{
     while(idx<batches.length&&!(cx&&cx.stop)&&!err){
       const b=batches[idx++];
-      try{const r=await aiJson(Q_PROMPT+JSON.stringify(b.map(i=>({id:i,titulo:T[i].title,texto:cut(textOf(T[i]),3500)}))),{max:5500});
+      try{
+        const r=await aiJson(Q_PROMPT+JSON.stringify(b.map(i=>({id:i,titulo:T[i].title,texto:cut(textOf(T[i]),3500)}))),{max:5500});
         const arr=Array.isArray(r)?r:(r.temas||[]);
-        b.forEach(i=>{const e=arr.find(x=>x&&+x.id===i),qs=e?validAi(e.preguntas||e.p||[],T[i]):[];qs.forEach(q=>{q.ti=i});if(qs.length>=3)T[i].qs=qs;else if(qs.length)T[i].qs=T[i].qs.concat(qs);T[i].ai=1});
-        done+=b.length;if(onP)onP(done,todo.length);save()}
-      catch(e){err=e}}};
+        b.forEach(i=>{
+          const e=arr.find(x=>x&&+x.id===i),generated=e?validAi(e.preguntas||e.p||[],T[i]):[];
+          generated.forEach(q=>{q.ti=i});
+          const current=(T[i].qs||[]).filter(q=>!q.ai&&!(q.autoFallback&&generated.length));
+          const seen=new Set(current.map(q=>NR(q.q||'')));
+          const fresh=generated.filter(q=>{const k=NR(q.q||'');if(!k||seen.has(k))return false;seen.add(k);return true});
+          T[i].qs=[...current,...fresh].slice(0,5);
+          T[i].ai=1;
+        });
+        done+=b.length;if(onP)onP(done,todo.length);save();
+      }catch(e){err=e}
+    }
+  };
   await Promise.all([work(),work()]);
-  if(err)throw err;return done}
-
+  if(err)throw err;return done
+}
 async function aiFlow(auto,o){
   o=o||{};const cx={stop:false};
   app.innerHTML=`<div class="card center"><div class="spin"></div><h2 id="apt">Preparando…</h2><div class="bar indeterminate" id="apbar"><i id="apb" style="width:0"></i></div><p id="apm">Esto puede tardar unos minutos. Podés cancelar y seguir con las preguntas básicas.</p><button class="btn g" id="apc">Cancelar</button></div>`;
@@ -1442,7 +1503,7 @@ function aiWhy(q,n,ok){
     try{await aiStream([{role:'user',content:'Pregunta: '+q.q+'\nOpciones: '+q.options.map((o,i)=>(i+1)+') '+o).join(' | ')+'\nElegí la opción: '+q.options[n]+'\nLa correcta es: '+q.options[q.correct]+'\nRespaldo en el material: '+q.exp}],{system:'Sos Chispa, una tutora cercana y precisa. Explicá con claridad por qué la opción elegida no resuelve el problema y por qué la correcta sí, usando solamente la pregunta y el respaldo textual. No inventes hechos ni fundamentos. Si es Derecho, limitate al ordenamiento paraguayo y no afirmes vigencia ni artículos que no aparezcan respaldados. Corregí sin avergonzar al estudiante, en 2 a 4 frases sencillas, sin títulos ni listas.',max:300,onToken:(c,all)=>{$('whyb').innerHTML='<p>'+esc(all.trim())+'</p>'}})}catch(e){$('whyb').innerHTML='<p class="err">'+esc(e.message)+'</p>'}}}
 
 /* ---------- EDITOR Y ACTUALIZACIÓN DE CLASE ---------- */
-const QKIND={a:'Opción múltiple',c:'Caso',o:'Desarrollo / caso práctico',z:'Completar',d:'Definición',f:'Afirmación falsa',v:'Verdadero o falso',l:'Lista'};
+const QKIND={a:'Opción múltiple',c:'Caso',o:'Respuesta abierta',z:'Completar',d:'Definición',f:'Afirmación falsa',v:'Verdadero o falso',l:'Lista'};
 const qpanel=i=>{const t=S.temas[i];return t.qs.map((q,j)=>`<div class="eqi" data-j="${j}"><div class="eqk"><span>${QKIND[q.k]||'Pregunta'}${q.ai?' · IA':''}</span><button class="mini bad" data-a="qdel" data-j="${j}" aria-label="Eliminar pregunta">${ic('trash')}</button></div>`+
   (q.k==='l'?`<textarea class="eqq" data-j="${j}" data-f="q">${esc(q.q)}</textarea><textarea data-j="${j}" data-f="items" placeholder="Un elemento por línea">${esc((q.items||[]).join('\n'))}</textarea>`
   :q.k==='o'?`<textarea class="eqq" data-j="${j}" data-f="q">${esc(q.q)}</textarea><textarea data-j="${j}" data-f="model" placeholder="Respuesta orientativa">${esc(q.model||'')}</textarea><textarea data-j="${j}" data-f="rubric" placeholder="Un indicador por línea">${esc((q.rubric||[]).join('\n'))}</textarea><small>La respuesta se corrige por indicadores, no por coincidencia literal.</small>`
