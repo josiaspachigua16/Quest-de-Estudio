@@ -747,6 +747,12 @@ En V/F fundamentado, revisá cada afirmación por separado: la respuesta debe in
 Devolvé únicamente JSON válido con esta forma exacta: {"score":0,"feedback":"devolución breve y clara","strengths":["acierto concreto"],"improvements":["qué falta o cómo corregirlo"]}. score es un entero de 0 a 100. Incluí de 1 a 3 elementos en strengths e improvements; si no hay mejoras pendientes, usá una lista vacía. No agregues Markdown ni texto fuera del JSON.`;
 function questionOpen(E){
   const q=E.list[E.n],T=E.list.length,mode=q.mode||'development';
+  const legacyPrompt=/^Explicá con tus propias palabras el tema\s+«.+?»\.\s+Después analizá cómo se relacionan las ideas principales del material y qué función, efecto o consecuencia permiten comprender\. No te limites a copiar una definición\.$/i;
+  if(legacyPrompt.test(q.q||'')){
+    const legacyTitle=String(q.ti!=null&&S.temas[q.ti]?S.temas[q.ti].title:'el tema').replace(/^[0-9.]+\s*/,'').trim();
+    q.q='Desarrolle el tema «'+legacyTitle+'» e indique sus principales elementos y la función que cumplen conforme al material.';
+    save();
+  }
   const typeLabel=mode==='vf'?'VERDADERO O FALSO':mode==='case'?'CASO PRÁCTICO':'DESARROLLO';
   const hint=mode==='vf'?'Indique V o F. Justifique y corrija todas las afirmaciones falsas.':mode==='case'?'Analice los hechos y fundamente una solución conforme al material.':'Responda en forma clara y ordenada, utilizando los conceptos de la materia.';
   const statements=q.statements&&q.statements.length?'<section class="exam-statements"><div class="exam-section-title">AFIRMACIONES</div><ol>'+q.statements.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ol></section>':'';
