@@ -941,7 +941,7 @@ La fuente principal y el límite de la corrección es el texto del ítem que se 
 En V/F fundamentado, revisá cada afirmación por separado: la respuesta debe indicar verdadero/falso y justificar todas las falsas, corrigiéndolas cuando corresponda. En casos prácticos, valorá identificación del problema, regla aplicable, análisis de los hechos, solución viable y fundamento disponible. Si la fuente no da una base legal necesaria, no la inventes.
 Devolvé únicamente JSON válido con esta forma exacta: {"score":0,"feedback":"devolución breve y clara","strengths":["acierto concreto"],"improvements":["qué falta o cómo corregirlo"]}. score es un entero de 0 a 100. Incluí de 1 a 3 elementos en strengths e improvements; si no hay mejoras pendientes, usá una lista vacía. No agregues Markdown ni texto fuera del JSON.`;
 function questionOpen(E){
-  const q=E.list[E.n],T=E.list.length,mode=q.mode||'development';
+  const q=E.list[E.n],T=E.list.length;let mode=q.mode||'development';
   const legacyPrompt=/^(?:Explicá con tus propias palabras el tema|Desarrolle\s+.+Explique sus elementos principales y la función que cumplen según el material)/i;
   if(legacyPrompt.test(q.q||'')){
     const topic=q.ti!=null?S.temas[q.ti]:null;
@@ -952,6 +952,7 @@ function questionOpen(E){
         const previous=q.q,original=topic.qs.find(x=>x.q===previous);
         if(original)Object.assign(original,migrated,{ti:q.ti});
         Object.assign(q,migrated,{ti:q.ti});
+        mode=q.mode||mode;
         save();
       }
     }
@@ -960,7 +961,7 @@ function questionOpen(E){
   const hint=mode==='vf'?'Indique V o F. Justifique y corrija las falsas.':mode==='case'?'Resuelva el caso aplicando únicamente el contenido de este ítem.':mode==='short'?'Conteste de forma breve y precisa, conforme al contenido del ítem.':'Responda la pregunta y desarrolle solamente los puntos solicitados.';
   const statements=q.statements&&q.statements.length?'<section class="exam-statements"><div class="exam-section-title">AFIRMACIONES</div><ol>'+q.statements.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ol></section>':'';
   const progress=Math.round((E.n+1)/T*100);
-  app.innerHTML='<div class="card exam-card"><div class="exam-head"><span>'+esc(exLabel(E))</span><b>Pregunta '+(E.n+1)+' de '+T+'</b></div>'+
+  app.innerHTML='<div class="card exam-card"><div class="exam-head"><span>'+esc(exLabel(E))+'</span><b>Pregunta '+(E.n+1)+' de '+T+'</b></div>'+
   '<div class="exam-progress"><i style="width:'+progress+'%"></i></div>'+
   (q.ti!=null?'<div class="exam-topic">'+esc(S.temas[q.ti].title)+'</div>':'')+
   '<div class="exam-type">'+typeLabel+'</div>'+
