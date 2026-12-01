@@ -43,8 +43,8 @@ jobs:
           import re
           from pathlib import Path
           html = Path("public/index.html").read_text(encoding="utf-8")
-          scripts = re.findall(r'<script\\b([^>]*)>([\\s\\S]*?)</script>', html, flags=re.I)
-          inline = [(attrs, code) for attrs, code in scripts if not re.search(r'\\bsrc\\s*=', attrs, flags=re.I) and code.strip()]
+          scripts = re.findall(r'<script\b([^>]*)>([\s\S]*?)</script>', html, flags=re.I)
+          inline = [(attrs, code) for attrs, code in scripts if not re.search(r'\bsrc\s*=', attrs, flags=re.I) and code.strip()]
           if not inline:
               raise SystemExit("No se encontraron scripts inline para validar")
           for i, (_, code) in enumerate(inline):
