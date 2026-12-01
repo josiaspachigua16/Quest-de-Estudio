@@ -635,8 +635,7 @@ function questionOpen(E){
     try{
       const r=await aiJson(JSON.stringify(payload),{system:OPEN_EVAL_PROMPT,max:650});
       if(!r||!Number.isFinite(Number(r.score))||typeof r.feedback!=='string')throw new Error('La corrección no llegó en el formato esperado.');
-      if(!r||!Number.isFinite(Number(r.score))||typeof r.feedback!=='string')throw new Error('La corrección no llegó en el formato esperado.');
-      const score=Math.max(0,Math.min(100,Math.round(Number(r.score)||0))),ok=score>=70;E.maxPoints=(E.maxPoints||0)+100;E.points=(E.points||0)+score;E.maxPoints=(E.maxPoints||0)+100;E.points=(E.points||0)+score;
+      const score=Math.max(0,Math.min(100,Math.round(Number(r.score)||0))),ok=score>=70;E.maxPoints=(E.maxPoints||0)+100;E.points=(E.points||0)+score;
       if(ok){E.ok++;E.combo++;S.xp+=10;if(E.review)S.missed=S.missed.filter(m=>m.q!==q.q);snd.ok();pop('+10 XP',$('fb'));say(pick(MSG.ok),'happy',3000)}
       else{E.combo=0;if(q.ti!=null)(E.wr=E.wr||[]).push(q.ti);if(!E.review&&!S.missed.some(m=>m.q===q.q)){S.missed.push({...q,answer,score});S.missed=S.missed.slice(-30)}snd.bad();say(pick(MSG.bad),'sad',3600)}
       E.res[E.n]=ok;save();xp();

@@ -36,6 +36,27 @@ jobs:
             echo "::notice::Deployment skipped. Add CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID as repository Actions secrets, then run this workflow manually or push a new change."
           fi
 
+      - name: Validate frontend and Worker JavaScript
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          html = Path("public/index.html").read_text(encoding="utf-8")
+          scripts = re.findall(r'<script\\b([^>]*)>([\\s\\S]*?)</script>', html, flags=re.I)
+          inline = [(attrs, code) for attrs, code in scripts if not re.search(r'\\bsrc\\s*=', attrs, flags=re.I) and code.strip()]
+          if not inline:
+              raise SystemExit("No se encontraron scripts inline para validar")
+          for i, (_, code) in enumerate(inline):
+              Path(f"/tmp/quest-inline-{i}.js").write_text(code, encoding="utf-8")
+          print(f"Validando {len(inline)} scripts inline")
+          PY
+          for file in /tmp/quest-inline-*.js; do
+            echo "Checking $file"
+            node --check "$file"
+          done
+          node --check worker/index.js
+
       - name: Deploy Worker and static assets
         if: steps.credentials.outputs.ready == 'true'
         uses: cloudflare/wrangler-action@v4
