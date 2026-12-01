@@ -557,7 +557,7 @@ function home(msg){
   if(S)$('cont').onclick=map;
   if(!msg)say(S?'¡Hola de nuevo! ¿Seguimos?':pick(MSG.home),'happy',5200)}
 function showMaterialProgress(title,detail){
-  app.innerHTML=\`<div class="card center material-card">
+  app.innerHTML=`<div class="card center material-card">
     <div class="material-orbit" aria-hidden="true"><span>✦</span></div>
     <p class="material-kicker">QUEST · PREPARANDO TU CLASE</p>
     <h2 id="mtp-title">\${esc(title)}</h2>
@@ -566,7 +566,7 @@ function showMaterialProgress(title,detail){
     </div>
     <div class="material-progress-meta"><span id="mtp-detail">\${esc(detail||'Preparando la lectura…')}</span><b id="mtp-value">Leyendo…</b></div>
     <p class="material-progress-note">Estamos organizando tu material con cuidado. Podés quedarte tranquilo: no hace falta hacer nada mientras trabajamos. ✨</p>
-  </div>\`;
+  </div>`;
 }
 function updateMaterialProgress(percent,title,detail){
   const track=$('mtp-track'),fill=$('mtp-fill');
