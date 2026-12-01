@@ -202,7 +202,36 @@ const PUBLIC = new Set(['q_register', 'q_login', 'q_reset']);
 const KEYRE = /^[a-z0-9:_.-]{1,80}$/i;
 
 export class QuestDO {
-  constructor(ctx, env) { this.ctx = ctx; this.sql = ctx.storage.sql; ctx.blockConcurrencyWhile(async () => { this.sql.exec(SCHEMA); }); }
+  constructor(ctx, env) {
+    this.ctx = ctx;
+    this.sql = ctx.storage.sql;
+    ctx.blockConcurrencyWhile(async () => {
+      // Create any tables that do not exist, then upgrade tables created by older builds.
+      this.sql.exec(SCHEMA);
+
+      // CREATE TABLE IF NOT EXISTS does not add columns to an existing SQLite table.
+      // Older installations had classes without owner_uid, so add it in-place.
+      const classColumns = this.sql.exec('pragma table_info(classes)').toArray();
+      if (!classColumns.some(column => column.name === 'owner_uid')) {
+        this.sql.exec('alter table classes add column owner_uid text');
+
+        // Recover ownership only when it is unambiguous (the class has exactly one member).
+        // For shared legacy classes we leave it NULL rather than guessing an owner.
+        this.sql.exec(`
+          update classes
+          set owner_uid = (
+            select min(m.uid) from members m
+            where m.class_code = classes.code
+          )
+          where owner_uid is null
+            and (
+              select count(*) from members m
+              where m.class_code = classes.code
+            ) = 1
+        `);
+      }
+    });
+  }
   rows(q, ...a) { return this.sql.exec(q, ...a).toArray(); }
   hit(k, limit, win) { const r = this.rl({ k, limit, win }); if (!r.ok) throw new Error('Demasiados intentos. Esperá unos minutos y probá de nuevo.'); }
   rl({ k, limit, win }) {
