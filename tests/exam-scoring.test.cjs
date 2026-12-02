@@ -5,7 +5,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
-const helper = html.match(/function examScorePercent\\(points,\\s*maxPoints,\\s*fallback\\)\\s*\\{[\\s\\S]*?\\n\\}/);
+const helper = html.match(/function examScorePercent\(points,\s*maxPoints,\s*fallback\)\s*\{[\s\S]*?\n\}/);
 assert.ok(helper, 'public/index.html must define examScorePercent');
 
 const resultStart = html.indexOf('function result(E){');
@@ -14,12 +14,12 @@ assert.notEqual(resultStart, -1, 'result(E) must exist');
 const resultBody = html.slice(resultStart, resultEnd > -1 ? resultEnd : undefined);
 assert.match(
   resultBody,
-  /examScorePercent\\(E\\.points,\\s*E\\.maxPoints,\\s*E\\.ok\\/T\\*100\\)/,
+  /examScorePercent\(E\.points,\s*E\.maxPoints,\s*E\.ok\/T\*100\)/,
   'result(E) must convert accumulated points to a percentage'
 );
 
 const sandbox = {};
-vm.runInNewContext(helper[0] + '\\nthis.examScorePercent = examScorePercent;', sandbox);
+vm.runInNewContext(helper[0] + '\nthis.examScorePercent = examScorePercent;', sandbox);
 const scorePercent = sandbox.examScorePercent;
 
 test('80 points out of 100 are displayed as 80%, not 1%', () => {
