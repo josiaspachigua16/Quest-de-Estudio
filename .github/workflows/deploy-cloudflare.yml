@@ -7,6 +7,7 @@ on:
     paths:
       - "worker/**"
       - "public/**"
+      - "tests/**"
       - "wrangler.jsonc"
       - ".github/workflows/deploy-cloudflare.yml"
   workflow_dispatch:
@@ -35,6 +36,9 @@ jobs:
             echo "ready=false" >> "$GITHUB_OUTPUT"
             echo "::notice::Deployment skipped. Add CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID as repository Actions secrets, then run this workflow manually or push a new change."
           fi
+
+      - name: Run exam scoring and semantic grading tests
+        run: node --test tests/*.test.cjs
 
       - name: Validate frontend and Worker JavaScript
         shell: bash
